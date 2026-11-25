@@ -1,0 +1,268 @@
+# AgriRisk AI: Glossary & Help Content Knowledge Base
+# Note: English entries are primary. Hindi and Marathi translations are machine-assisted
+# and require review by a native agricultural domain speaker before production release.
+
+entries:
+  claim_probability:
+    term: "Claim Probability"
+    term_hi: "दावा संभावना (Claim Probability)"
+    term_mr: "दावा संभाव्यता (Claim Probability)"
+    definition: "Estimated probability that a crop-loss claim triggers before the end of the crop season, calculated as 1 - S(season_end | x) from the fitted Cox survival model."
+    definition_hi: "फसल के मौसम के अंत से पहले फसल नुकसान का दावा ट्रिगर होने की अनुमानित संभावना, जिसकी गणना फिट किए गए कॉक्स सर्वाइवल मॉडल से 1 - S(season_end | x) के रूप में की जाती है।"
+    definition_mr: "हंगामाच्या अखेरीपूर्वी पीक नुकसानीचा दावा ट्रिगर होण्याची अंदाजित संभाव्यता, ज्याची गणना कॉक्स सर्व्हायव्हल मॉडेलमधून 1 - S(season_end | x) अशी केली जाते."
+    where_in_app: "Apply & Quote (Step 3), Policy Register (drawer), Portfolio Analysis"
+    source: "Cox Proportional Hazards Model (Breslow baseline hazard estimator)"
+    verified: true
+
+  parameter_uncertainty_band:
+    term: "80% Parameter-Uncertainty Band"
+    term_hi: "80% पैरामीटर अनिश्चितता बैंड"
+    term_mr: "80% पॅरामीटर अनिश्चितता बँड"
+    definition: "An 80% parameter-uncertainty interval (P10 to P90) derived from coefficient covariance draws of the fitted Cox model. Excludes loss severity, loading, and model misspecification."
+    definition_hi: "फिट किए गए कॉक्स मॉडल के गुणांक सहप्रसरण (covariance) ड्रॉ से प्राप्त 80% अनिश्चितता अंतराल (P10 से P90)। इसमें हानि गंभीरता, लोडिंग और मॉडल विनिर्देश त्रुटियां शामिल नहीं हैं।"
+    definition_mr: "कॉक्स मॉडेलच्या कोव्हॅरिएन्स ड्रॉमधून काढलेला 80% अनिश्चितता पट्टा (P10 ते P90). यात नुकसानाची तीव्रता, लोडिंग आणि मॉडेल त्रुटींचा समावेश नाही."
+    where_in_app: "Apply & Quote (Step 3), Policy Register, Portfolio Analysis"
+    source: "Monte Carlo draws from beta covariance matrix, lifelines CPH"
+    verified: true
+
+  risk_tier:
+    term: "Risk Tier"
+    term_hi: "जोखिम श्रेणी (Risk Tier)"
+    term_mr: "जोखीम श्रेणी (Risk Tier)"
+    definition: "Relative classification (Tier 1: Standard, Tier 2: Elevated, Tier 3: High Risk) assigned using the relative climate risk multiplier (current claim probability divided by neutral baseline probability at ONI 0.0 °C), matching the final pricing framework."
+    definition_hi: "सापेक्ष जलवायु जोखिम गुणक (वर्तमान दावा संभावना / तटस्थ आधारभूत संभावना) के आधार पर आवंटित सापेक्ष वर्गीकरण (टियर 1: मानक, टियर 2: उन्नत, टियर 3: उच्च जोखिम)।"
+    definition_mr: "हवामान जोखीम गुणकाच्या आधारे दिलेले सापेक्ष वर्गीकरण (टियर 1: मानक, टियर 2: वाढीव, टियर 3: उच्च जोखीम), जे अंतिम किंमत आराखड्याशी जुळते."
+    where_in_app: "Apply & Quote (Step 3), Policy Register"
+    source: "backend/pricing/config.py & docs/pricing_design.md"
+    verified: true
+
+  risk_multiplier:
+    term: "Risk Multiplier"
+    term_hi: "जोखिम गुणक (Risk Multiplier)"
+    term_mr: "जोखीम गुणक (Risk Multiplier)"
+    definition: "Claim probability divided by the claim probability at ONI 0 for the same holding. A multiplier of 1.43x indicates that Pacific warming increases failure probability by 43% above the neutral counterfactual."
+    definition_hi: "समान होल्डिंग के लिए ONI 0 पर दावा संभावना द्वारा विभाजित वर्तमान दावा संभावना।"
+    definition_mr: "त्याच होल्डिंगसाठी ONI 0 वरील दावा संभाव्यतेने भागलेली चालू दावा संभाव्यता."
+    where_in_app: "Apply & Quote (Step 3), Policy Register"
+    source: "backend/pricing/quote.py (counterfactual Cox survival prediction)"
+    verified: true
+
+  premium_formula:
+    term: "Premium Formula"
+    term_hi: "प्रीमियम सूत्र (Premium Formula)"
+    term_mr: "प्रीमियम सूत्र (Premium Formula)"
+    definition: "Premium = Expected Loss x (1 + Loading), where Expected Loss = Claim Probability x Sum Insured x Severity ({loss_severity_pct}%)."
+    definition_hi: "प्रीमियम = अपेक्षित हानि x (1 + लोडिंग), जहाँ अपेक्षित हानि = दावा संभावना x बीमित राशि x गंभीरता ({loss_severity_pct}%)।"
+    definition_mr: "प्रीमियम = अपेक्षित नुकसान x (1 + लोडिंग), जिथे अपेक्षित नुकसान = दावा संभाव्यता x विमा संरक्षित रक्कम x तीव्रता ({loss_severity_pct}%) असते."
+    where_in_app: "Apply & Quote (Step 3), Policy Register"
+    source: "docs/pricing_design.md"
+    verified: true
+
+  loading:
+    term: "Expense Loading"
+    term_hi: "व्यय लोडिंग (Expense Loading)"
+    term_mr: "खर्च लोडिंग (Expense Loading)"
+    definition: "An actuarial expense and capital buffer factor ({loading_pct}%) added to expected loss to cover insurer underwriting overhead, capital costs, and extreme climatic volatility reserves."
+    definition_hi: "बीमाकर्ता के प्रशासनिक खर्च, पूंजी लागत और अत्यधिक जलवायु अस्थिरता आरक्षित निधि को कवर करने के लिए अपेक्षित हानि में जोड़ा गया एक बीमांकिक कारक ({loading_pct}%)।"
+    definition_mr: "विमा कंपनीचे प्रशासकीय खर्च, भांडवली खर्च आणि हवामान चढ-उतारांसाठी अपेक्षित नुकसानात जोडलेला घटक ({loading_pct}%)."
+    where_in_app: "Apply & Quote (Step 3), Assumptions panel"
+    source: "backend/pricing/config.py"
+    verified: true
+
+  loss_severity:
+    term: "Loss Severity (Assumption)"
+    term_hi: "हानि गंभीरता (मान्यता)"
+    term_mr: "नुकसान तीव्रता (गृहीतक)"
+    definition: "Assumed average loss on a claim trigger. Not based on payout data."
+    definition_hi: "दावा ट्रिगर होने पर अनुमानित औसत हानि। यह भुगतान डेटा पर आधारित नहीं है।"
+    definition_mr: "दावा उद्भवल्यास गृहीत धरलेले सरासरी नुकसान. हे प्रत्यक्ष भरपाई डेटावर आधारित नाही."
+    where_in_app: "Apply & Quote (Step 3), Assumptions panel"
+    source: "backend/pricing/config.py (calibrated heuristic assumption)"
+    verified: true
+
+  funding_split:
+    term: "Funding Split"
+    term_hi: "निधि विभाजन (Funding Split)"
+    term_mr: "निधी वाटप (Funding Split)"
+    definition: "Multi-party co-financing architecture combining official scheme guidelines (e.g. PMFBY), linked programmes with assumed shares, and custom schemes; the farmer share is computed per selected schemes and guideline rules."
+    definition_hi: "बहुपक्षीय सह-वित्तपोषण संरचना जो आधिकारिक योजना दिशानिर्देशों (जैसे पीएमएफबीवाई), संबद्ध कार्यक्रमों और कस्टम योजनाओं को जोड़ती है; चयनित योजनाओं और दिशानिर्देश नियमों के आधार पर किसान का हिस्सा तय होता है।"
+    definition_mr: "अधिकृत योजना मार्गदर्शक तत्त्वे (उदा. पीएमएफबीवाय), संलग्न कार्यक्रम आणि सानुकूल योजना एकत्र करणारी बहुपक्षीय सह-वित्तपुरवठा रचना; निवडलेल्या योजना आणि मार्गदर्शक नियमांनुसार शेतकऱ्याचा हिस्सा ठरवला जातो."
+    where_in_app: "Apply & Quote (Step 5), Policy Register"
+    source: "Co-financing catalog (official rules, linked programmes & custom schemes)"
+    verified: true
+
+  farmer_cap:
+    term: "Farmer Premium Cap"
+    term_hi: "किसान प्रीमियम सीमा (Farmer Cap)"
+    term_mr: "शेतकरी प्रीमियम मर्यादा (Farmer Cap)"
+    definition: "Configurable out-of-pocket payment ceiling of ₹{farmer_cap_per_acre_inr} per acre in this co-financing model (optional policy switch, default off). When enabled and binding, the excess above the cap is absorbed by a separate Government Cap Top-Up without altering the scheme's own percentage."
+    definition_hi: "इस सह-वित्तपोषण मॉडल में प्रति एकड़ ₹{farmer_cap_per_acre_inr} की अधिकतम भुगतान सीमा (वैकल्पिक नीति स्विच, डिफ़ॉल्ट रूप से बंद)। सक्षम होने पर, अतिरिक्त राशि योजना के अपने प्रतिशत को बदले बिना एक अलग सरकारी कैप टॉप-अप द्वारा वहन की जाती है।"
+    definition_mr: "या सह-वित्तपुरवठा मॉडेलमध्ये प्रति एकर ₹{farmer_cap_per_acre_inr} ची कमाल मर्यादा (पर्यायी धोरण स्विच, डीफॉल्ट बंद). सक्षम असताना, मर्यादेपेक्षा जास्त रक्कम योजनेची स्वतःची टक्केवारी न बदलता वेगळ्या सरकारी टॉप-अपद्वारे उचलली जाते."
+    where_in_app: "Apply & Quote (Step 4), Policy Register"
+    source: "backend/pricing/config.py (co-financing policy design)"
+    verified: true
+
+  instalments:
+    term: "Premium Instalments"
+    term_hi: "प्रीमियम किस्तें (Instalments)"
+    term_mr: "प्रीमियम हप्ते (Instalments)"
+    definition: "Concessionary amortisation schedule spreading the farmer's net premium over {default_instalments} monthly instalments at a default interest rate of {instalment_rate_default_pct}% per annum (statutory ceiling 10.0%)."
+    definition_hi: "रियायती ऋणमुक्ति अनुसूची जो किसान के प्रीमियम को {instalment_rate_default_pct}% प्रति वर्ष की ब्याज दर पर {default_instalments} मासिक किस्तों में विभाजित करती है (अधिकतम सीमा 10.0%)।"
+    definition_mr: "शेतकऱ्याचा निव्वळ प्रीमियम {instalment_rate_default_pct}% वार्षिक व्याजदराने {default_instalments} मासिक हप्त्यांमध्ये विभागणारे वेळापत्रक (कमाल मर्यादा 10.0%)."
+    where_in_app: "Apply & Quote (Step 5), Policy Register (drawer)"
+    source: "backend/pricing/instalments.py"
+    verified: true
+
+  oni:
+    term: "Oceanic Niño Index (ONI)"
+    term_hi: "ओशनिक नीनो इंडेक्स (ONI)"
+    term_mr: "ओशनिक निनो इंडेक्स (ONI)"
+    definition: "NOAA CPC legacy Oceanic Niño Index (ERSST.v5), measuring 3-month running mean Sea Surface Temperature anomalies in the east-central tropical Pacific (Niño 3.4 region). In Step 3, the platform discloses both the latest published observation (e.g. +2.46 °C, ASO 2026) and the antecedent 3-month average used by the rating model (e.g. +2.14 °C, mean of JJA, JAS, ASO 2026). In February 2026, NOAA transitioned operational monitoring to RONI; AgriRisk AI retains legacy ONI for calibration continuity."
+    definition_hi: "मध्य-पूर्वी उष्णकटिबंधीय प्रशांत महासागर (नीनो 3.4 क्षेत्र) में समुद्र की सतह के तापमान की विसंगतियों का 3-महीने का औसत। NOAA CPC लीगेसी ONI (ERSST.v5)।"
+    definition_mr: "प्रशांत महासागरातील (निनो 3.4 विभाग) समुद्राच्या पृष्ठभागाच्या तापमानातील तफावतीची 3-महिन्यांची सरासरी. NOAA CPC लीगेसी ONI (ERSST.v5)."
+    where_in_app: "Apply & Quote (Step 3 Disclosures), Portfolio Analysis, Scenario Lab"
+    source: "NOAA Climate Prediction Center (ERSST.v5 legacy series)"
+    verified: true
+
+  el_nino_phases:
+    term: "ENSO Phases"
+    term_hi: "ईएनएसओ चरण (El Niño / La Niña)"
+    term_mr: "ईएनएसओ टप्पे (El Niño / La Niña)"
+    definition: "Pacific ocean-atmosphere states defined by NOAA ONI thresholds: El Niño (ONI >= +0.5 °C), La Niña (ONI <= -0.5 °C), and Neutral (-0.5 °C < ONI < +0.5 °C). Note that 'Moderate' and 'Strong' represent simulation stress scenarios, not official NOAA phase designations."
+    definition_hi: "नोआ (NOAA) सीमा द्वारा परिभाषित प्रशांत महासागरीय चरण: अल नीनो (ONI >= +0.5 °C), ला नीना (ONI <= -0.5 °C), और तटस्थ (-0.5 °C < ONI < +0.5 °C)। ध्यान दें कि 'मध्यम' और 'तीव्र' सिमुलेशन परिदृश्य हैं, आधिकारिक चरण नहीं।"
+    definition_mr: "NOAA मानकांनुसार ठरवलेले टप्पे: एल निनो (ONI >= +0.5 °C), ला निना (ONI <= -0.5 °C), आणि तटस्थ (-0.5 °C < ONI < +0.5 °C). 'मध्यम' आणि 'तीव्र' ही सिम्युलेशन परिस्थितींची नावे आहेत."
+    where_in_app: "AppShell status strip, Scenario Lab, Advisory"
+    source: "NOAA Climate Prediction Center ENSO classification"
+    verified: true
+
+  simulated_data:
+    term: "Simulated Data"
+    term_hi: "सिम्युलेटेड डेटा (कृत्रिम आंकड़े)"
+    term_mr: "सिम्युलेटेड डेटा (कृत्रिम माहिती)"
+    definition: "Claim records and times-to-failure are synthetic data generated from a parametric Weibull process conditioned on real NOAA ONI and IMD rainfall observations, because real PMFBY claim microdata is proprietary."
+    definition_hi: "दावा रिकॉर्ड और विफलता का समय एक वेइबुल प्रक्रिया द्वारा उत्पन्न कृत्रिम डेटा है, जो वास्तविक NOAA ONI और IMD वर्षा डेटा पर आधारित है, क्योंकि वास्तविक PMFBY दावा डेटा सार्वजनिक नहीं है।"
+    definition_mr: "खऱ्या PMFBY दाव्यांची वैयक्तिक माहिती गोपनीय असल्याने, खरी NOAA ONI आणि IMD पावसाची आकडेवारी वापरून वेइबुल प्रक्रियेद्वारे तयार केलेले हे कृत्रिम आकडे आहेत."
+    where_in_app: "Persistent badges across all screens"
+    source: "backend/data/synthetic_claims.py (documented DGP)"
+    verified: true
+
+  area_level_risk:
+    term: "Area-Level Risk"
+    term_hi: "क्षेत्र-स्तरीय जोखिम (Area-Level Risk)"
+    term_mr: "क्षेत्र-स्तरीय जोखीम (Area-Level Risk)"
+    definition: "Survival predictions and hazard multipliers are computed for geographical and crop cohorts (District x Crop x Season), adhering to the Defined Area Unit framework. They do not rate individual farmer plots."
+    definition_hi: "अस्तित्व की भविष्यवाणी और जोखिम गुणक भौगोलिक और फसल समूहों (जिला x फसल x मौसम) के लिए निर्धारित किए जाते हैं, व्यक्तिगत खेत के स्तर पर नहीं।"
+    definition_mr: "अंदाजित जोखीम आणि संभाव्यता ही विशिष्ट भौगोलिक आणि पीक गटांसाठी (जिल्हा x पीक x हंगाम) मोजली जाते, वैयक्तिक शेतजमिनीसाठी नाही."
+    where_in_app: "Apply & Quote, Advisory, Disclaimers"
+    source: "PMFBY Operational Guidelines (source needed for specific clause citation)"
+    verified: false
+
+  claim_trigger_vs_settlement:
+    term: "Claim Trigger vs Settlement"
+    term_hi: "दावा ट्रिगर बनाम भुगतान (Trigger vs Settlement)"
+    term_mr: "दावा ट्रिगर विरुद्ध भरपाई वितरण (Trigger vs Settlement)"
+    definition: "A claim trigger indicates physiological crop failure predicted during the 120-150 day crop cycle. Financial settlement is the subsequent administrative disbursal following statutory assessment."
+    definition_hi: "दावा ट्रिगर फसल के 120-150 दिनों के चक्र के दौरान होने वाले नुकसान का संकेत देता है। वित्तीय निपटान/भुगतान वैधानिक मूल्यांकन के बाद प्रशासनिक प्रक्रिया है।"
+    definition_mr: "दावा ट्रिगर म्हणजे 120-150 दिवसांच्या पीक चक्रात झालेले संभाव्य नुकसान. प्रत्यक्ष भरपाई वितरण ही अधिकृत पंचनाम्यानंतरची प्रशासकीय प्रक्रिया आहे."
+    where_in_app: "Policy Register, Portfolio Analysis"
+    source: "PMFBY Operational Guidelines (source needed for specific clause citation)"
+    verified: false
+
+  crisis_support:
+    term: "Agricultural Crisis & Grievance Helplines"
+    term_hi: "कृषि संकट और शिकायत हेल्पलाइन"
+    term_mr: "शेतकरी संकट आणि तक्रार निवारण हेल्पलाइन"
+    definition: "Official assistance channels for farmers: PMFBY Krishi Rakshak Helpline ({pmfby_helpline}), Kisan Call Centre ({kisan_helpline}), and Tele-MANAS distress support ({crisis_helpline})."
+    definition_hi: "किसानों के लिए आधिकारिक सहायता चैनल: पीएमएफबीवाई कृषि रक्षक हेल्पलाइन ({pmfby_helpline}), किसान कॉल सेंटर ({kisan_helpline}), और टेली-मानस संकट सहायता ({crisis_helpline})।"
+    definition_mr: "शेतकऱ्यांसाठी अधिकृत मदत वाहिन्या: पीएमएफबीवाय कृषी रक्षक हेल्पलाइन ({pmfby_helpline}), किसान कॉल सेंटर ({kisan_helpline}), आणि टेली-मानस मदत कक्ष ({crisis_helpline})."
+    where_in_app: "Help Assistant, Distress response, Footer"
+    source: "PIB / Ministry of Agriculture / MoHFW (verify before production release)"
+    verified: false
+
+  scheme_selection:
+    term: "Scheme Selection"
+    term_hi: "योजना चयन (Scheme Selection)"
+    term_mr: "योजना निवड (Scheme Selection)"
+    definition: "Selection of optional official rules, linked programmes with assumed shares, and custom co-financing schemes to subsidise the gross actuarial premium."
+    definition_hi: "सकल बीमा प्रीमियम को कम करने के लिए वैकल्पिक सरकारी और निजी सह-वित्तपोषण योजनाओं का चयन।"
+    definition_mr: "एकूण विमा हप्ता कमी करण्यासाठी ऐच्छिक सरकारी आणि खाजगी सह-अर्थसहाय्य योजनांची निवड."
+    where_in_app: "Apply & Quote (Step 4: Choose Schemes)"
+    source: "backend/pricing/schemes.yaml"
+    verified: false
+
+  government_scheme:
+    term: "Government Scheme"
+    term_hi: "सरकारी योजना (Government Scheme)"
+    term_mr: "सरकारी योजना (Government Scheme)"
+    definition: "Official rules (PMFBY, RWBCIS, Maharashtra ₹1) and linked government initiatives with model-assumed shares or user-added schemes."
+    definition_hi: "आधिकारिक नियम (PMFBY, RWBCIS, महाराष्ट्र ₹1) और संबद्ध सरकारी पहल या उपयोगकर्ता द्वारा जोड़ी गई योजनाएं।"
+    definition_mr: "अधिकृत नियम (PMFBY, RWBCIS, महाराष्ट्र ₹1) आणि संलग्न सरकारी उपक्रम किंवा वापरकर्त्याने जोडलेल्या योजना."
+    where_in_app: "Apply & Quote (Step 4: Choose Schemes)"
+    source: "backend/pricing/schemes.yaml"
+    verified: false
+
+  private_scheme:
+    term: "Private Scheme"
+    term_hi: "निजी / प्रायोजक योजना (Private Scheme)"
+    term_mr: "खाजगी / प्रायोजक योजना (Private Scheme)"
+    definition: "Linked corporate CSR, agribusiness, and private lending initiatives with model-assumed shares or user-added schemes."
+    definition_hi: "संबद्ध कॉर्पोरेट सीएसआर, कृषि-व्यवसाय और निजी ऋण पहल या उपयोगकर्ता द्वारा जोड़ी गई योजनाएं।"
+    definition_mr: "संलग्न कॉर्पोरेट सीएसआर, कृषी-उद्योग आणि खाजगी कर्ज उपक्रम किंवा वापरकर्त्याने जोडलेल्या योजना."
+    where_in_app: "Apply & Quote (Step 4: Choose Schemes)"
+    source: "backend/pricing/schemes.yaml"
+    verified: false
+
+  share_of_premium:
+    term: "Share of Premium"
+    term_hi: "प्रीमियम में हिस्सेदारी (Share of Premium)"
+    term_mr: "विमा हप्त्यातील हिस्सा (Share of Premium)"
+    definition: "The percentage of the total actuarial gross premium contributed by each funding party (Government, Private, or Farmer)."
+    definition_hi: "कुल सकल प्रीमियम का वह प्रतिशत जो प्रत्येक भागीदार (सरकार, निजी क्षेत्र या किसान) द्वारा वहन किया जाता है।"
+    definition_mr: "एकूण विमा हप्त्याची प्रत्येक घटकाने (सरकार, खाजगी प्रायोजक किंवा शेतकरी) भरावयाची टक्केवारी."
+    where_in_app: "Apply & Quote (Step 4 & 5), Policy Register"
+    source: "backend/pricing/funding.py"
+    verified: true
+
+  adjusted_contribution:
+    term: "Adjusted Contribution"
+    term_hi: "समायोजित योगदान (Adjusted Contribution)"
+    term_mr: "समायोजित योगदान (Adjusted Contribution)"
+    definition: "Pro-rata scaling of government and private scheme shares when their raw total exceeds the allowable subsidy pool, ensuring the total equals exactly 100% of the premium."
+    definition_hi: "जब सरकारी और निजी योजनाओं का कुल योग अधिकतम सब्सिडी सीमा से अधिक हो जाता है, तो उनका समानुपातिक समायोजन ताकि कुल योग ठीक 100% रहे।"
+    definition_mr: "जेव्हा सरकारी आणि खाजगी योजनांची बेरीज अनुज्ञेय मर्यादेपेक्षा जास्त होते, तेव्हा त्यांची प्रमाणबद्ध पुनर्रचना जेणेकरून एकूण बेरीज 100% राहील."
+    where_in_app: "Apply & Quote (Step 4 & 5)"
+    source: "backend/pricing/funding.py"
+    verified: true
+
+  user_added_scheme:
+    term: "User-Added Scheme"
+    term_hi: "उपयोगकर्ता द्वारा जोड़ी गई योजना"
+    term_mr: "वापरकर्त्याने जोडलेली योजना"
+    definition: "A custom co-financing scheme entered for testing and exploration. Unverified and stored locally in the ledger database."
+    definition_hi: "परीक्षण और अन्वेषण के लिए दर्ज की गई एक कस्टम सह-वित्तपोषण योजना। असत्यापित और स्थानीय रूप से संग्रहीत।"
+    definition_mr: "चाचणी आणि मूल्यमापनासाठी नोंदवलेली सानुकूल सह-अर्थसहाय्य योजना. ही असत्यापित असून स्थानिक पातळीवर साठवली जाते."
+    where_in_app: "Apply & Quote (Step 4: Choose Schemes)"
+    source: "User input (unverified)"
+    verified: false
+
+  linked_programme:
+    term: "Linked Programme"
+    term_hi: "संबद्ध कार्यक्रम (Linked Programme)"
+    term_mr: "संलग्न कार्यक्रम (Linked Programme)"
+    definition: "Real government programmes or corporate initiatives linked in the platform. These real-world programmes do not pay a fixed share of crop-insurance premium. The percentages are model assumptions made for demonstration, and their actual real-world functions are documented from sourced descriptions without implying endorsement or standing premium funding."
+    definition_hi: "प्लेटफ़ॉर्म में संबद्ध वास्तविक सरकारी कार्यक्रम या कॉर्पोरेट पहल। ये वास्तविक कार्यक्रम फसल बीमा प्रीमियम का कोई निश्चित हिस्सा नहीं देते हैं। प्रतिशत केवल प्रदर्शन मान्यताएं हैं।"
+    definition_mr: "प्लॅटफॉर्ममध्ये जोडलेले प्रत्यक्ष सरकारी कार्यक्रम किंवा खाजगी उपक्रम. हे प्रत्यक्ष कार्यक्रम पीक विमा हप्त्याचा निश्चित हिस्सा भरत नाहीत. टक्केवारी ही प्रात्यक्षिकासाठी गृहीत धरलेली आहे."
+    where_in_app: "Apply & Quote (Step 4: Choose Schemes)"
+    source: "backend/pricing/schemes.yaml (linked_real catalog)"
+    verified: false
+
+  model_assumption_share:
+    term: "Model Assumption Share"
+    term_hi: "मॉडल मान्यता हिस्सा (Model Assumption Share)"
+    term_mr: "मॉडेल गृहीतक हिस्सा (Model Assumption Share)"
+    definition: "A simulated premium co-financing percentage assigned to a real-world linked programme for demonstration and research purposes. No standing premium-sharing commitment exists from the named organization."
+    definition_hi: "अनुसंधान और प्रदर्शन उद्देश्यों के लिए एक वास्तविक संबद्ध कार्यक्रम को सौंपा गया एक सिम्युलेटेड सह-वित्तपोषण प्रतिशत। संबंधित संगठन की ओर से कोई वास्तविक प्रीमियम-साझाकरण प्रतिबद्धता मौजूद नहीं है।"
+    definition_mr: "संशोधन आणि प्रात्यक्षिक हेतूंसाठी प्रत्यक्ष संलग्न कार्यक्रमाला दिलेली गृहीत सह-अर्थसहाय्य टक्केवारी. संबंधित संस्थेकडून कोणतीही प्रत्यक्ष हप्ता वाटपाची बांधिलकी अस्तित्वात नाही."
+    where_in_app: "Apply & Quote (Step 4: Choose Schemes)"
+    source: "backend/pricing/schemes.yaml"
+    verified: false

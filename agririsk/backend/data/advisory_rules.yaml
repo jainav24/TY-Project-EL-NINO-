@@ -1,0 +1,63 @@
+# Crop- and season-specific agronomic advisory rules for AgriRisk AI.
+# Each recommendation includes technical text and cited source.
+# Unverified sources are marked "source needed" per project honesty rules.
+
+Kharif:
+  Soybean:
+    - text: "Adopt Broad Bed Furrow (BBF) planting at 45 cm row spacing to facilitate in-situ rainwater harvesting and root drainage during heavy rain spells."
+      source: "ICAR-IISR Indore Soybean Production Technology"
+    - text: "Apply a foliar spray of 2% potassium nitrate (KNO3) or 2% urea at flowering stage to mitigate mid-season dry spell impact."
+      source: "Vasantrao Naik Marathwada Krishi Vidyapeeth (VNMKV) Contingency Advisory"
+    - text: "Practice organic residue mulching (dry straw at 3 t/ha) across inter-row spaces to suppress soil moisture evaporation."
+      source: "source needed"
+  Cotton:
+    - text: "Open conservation furrows in every alternate row 30-35 days after sowing to catch rainfall during intermittent dry spells."
+      source: "ICAR-CICR Nagpur Cotton Advisory"
+    - text: "Foliar application of 1% magnesium sulphate and 1% 19:19:19 to prevent square and boll drop under soil moisture stress."
+      source: "Dr. PDKV Akola Cotton Technical Bulletin"
+    - text: "Nipping or detopping of terminal buds at 75-80 days to reduce transpirational water loss and divert photosynthates to developing bolls."
+      source: "source needed"
+  Pigeon Pea:
+    - text: "Intercropping with soybean or green gram (1:2 or 1:4 ratio) for moisture buffering and risk distribution under delayed monsoon onset."
+      source: "ICAR-IIPR Kanpur Pulses Production Manual"
+    - text: "Foliar application of 2% DAP or pulse wonder at flower initiation to improve pod setting during moisture stress."
+      source: "source needed"
+    - text: "Shallow intercultural hoeing to break soil capillary pores and retard moisture loss in deep black soils."
+      source: "source needed"
+  Jowar:
+    - text: "Adopt ridge-and-furrow planting across the slope for effective runoff conservation and root zone aeration."
+      source: "ICAR-IIMR Hyderabad Sorghum Management Guide"
+    - text: "Pre-sowing seed treatment with calcium chloride (CaCl2 2%) or captan to induce initial drought tolerance."
+      source: "source needed"
+    - text: "Apply life-saving supplemental protective irrigation at flag-leaf emergence if moisture stress exceeds 15 days."
+      source: "source needed"
+  Rice:
+    - text: "Implement Direct Seeded Rice (DSR) or Alternate Wetting and Drying (AWD) water regimes to reduce irrigation requirement by 25-30%."
+      source: "ICAR-NRRI Cuttack Water Management Guidelines"
+    - text: "Maintain peripheral field bund heights at 15-20 cm around paddy plots to capture and retain sporadic monsoon rainfall."
+      source: "CRIDA Contingency Plan for Maharashtra"
+    - text: "Apply split doses of nitrogen fertilizer with neem-coating; postpone top-dressing during prolonged dry spells until soil moisture recovers."
+      source: "source needed"
+
+Rabi:
+  Gram:
+    - text: "Sow on broad bed furrow (BBF) or compartmental bunded fields to conserve and harness residual post-monsoon subsoil moisture."
+      source: "ICAR-IIPR Kanpur Chickpea Cultivation Guidelines"
+    - text: "Foliar spray of 2% urea or potassium chloride at pod development stage under terminal heat or drought conditions."
+      source: "source needed"
+    - text: "Inoculate seed with Rhizobium and Phosphate Solubilizing Bacteria (PSB) biofertilizers to promote deep root nodulation."
+      source: "source needed"
+  Wheat:
+    - text: "First irrigation at Crown Root Initiation (CRI) stage (20-25 days after sowing) is critical; ensure moisture availability to avoid tillering failure."
+      source: "ICAR-IIWBR Karnal Wheat Advisory"
+    - text: "Adopt zero-till happy seeder drilling directly into residual moisture to prevent evaporative soil loss during seedbed preparation."
+      source: "source needed"
+    - text: "Foliar spray of 0.2% zinc sulphate and 0.5% urea at booting stage to counter terminal heat stress."
+      source: "source needed"
+  Jowar:
+    - text: "Sow promptly in early to mid October to exploit receding post-monsoon profile moisture before topsoil desiccation."
+      source: "ICAR-IIMR Hyderabad Rabi Sorghum Package"
+    - text: "Provide protective supplemental micro-irrigation at primordial initiation and grain filling stages when soil surface cracks develop."
+      source: "source needed"
+    - text: "Apply organic mulch between rows after first intercultural operation to conserve residual root-zone moisture."
+      source: "source needed"

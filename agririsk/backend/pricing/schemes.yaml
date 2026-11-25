@@ -1,0 +1,232 @@
+# AgriRisk AI - Schemes Catalog
+# Catalog tiers: Official rules (PMFBY, RWBCIS, Maharashtra ₹1), Linked programmes (real programmes with assumed shares), Reference-only programmes.
+version: "2.0.0"
+
+# ── PMFBY Guideline Parameters & Crop Classification ──────────────────────────
+pmfby_parameters:
+  irrigated_threshold: 0.50
+  irrigated_threshold_note: "Assumption: holdings with >=50% irrigation coverage are classified as irrigated"
+  unirrigated_premium_rate_cap: 0.30
+  irrigated_premium_rate_cap: 0.25
+  source: "confirm against official operational guidelines"
+  farmer_rates:
+    kharif_foodgrains_oilseeds: 0.02
+    rabi_foodgrains_oilseeds: 0.015
+    commercial_horticultural: 0.05
+    source: "confirm against official operational guidelines"
+  crop_categories:
+    Soybean: "foodgrains_oilseeds"
+    Pigeon Pea: "foodgrains_oilseeds"
+    Jowar: "foodgrains_oilseeds"
+    Rice: "foodgrains_oilseeds"
+    Gram: "foodgrains_oilseeds"
+    Wheat: "foodgrains_oilseeds"
+    Cotton: "commercial_horticultural"
+    source: "confirm against official operational guidelines"
+
+# ── Tier 1: Official Scheme Guidelines (kind: rule, origin: official) ─────────
+official_rules:
+  - id: "PMFBY"
+    name: "Pradhan Mantri Fasal Bima Yojana (PMFBY)"
+    kind: "rule"
+    origin: "official"
+    rule_type: "pmfby_guideline"
+    parameterized: true
+    verified: false
+    eligible_crops: []
+    eligible_seasons: []
+    description: "National crop insurance scheme guidelines: farmer pays guideline rate (2% Kharif foodgrains/oilseeds, 1.5% Rabi, 5% commercial); Centre and State share subsidy with Centre capped at 30% (unirrigated) / 25% (irrigated) premium rate."
+    source: "PMFBY operational guidelines, section needed"
+
+  - id: "RWBCIS"
+    name: "Restructured Weather Based Crop Insurance Scheme (RWBCIS)"
+    kind: "rule"
+    origin: "official"
+    rule_type: "rwbcis_weather"
+    parameterized: false
+    verified: false
+    eligible_crops: []
+    eligible_seasons: []
+    description: "Weather index-based crop insurance framework compensating weather perils (rainfall deficit, temperature)."
+    source: "source needed"
+
+  - id: "STATE_FARMER_SHARE"
+    name: "State-borne farmer premium share (Maharashtra)"
+    kind: "rule"
+    origin: "official"
+    rule_type: "maharashtra_one_rupee"
+    parameterized: false
+    verified: false
+    eligible_crops: []
+    eligible_seasons: []
+    description: "State government subvention absorbing the farmer premium share (e.g. ₹1 farmer scheme in Maharashtra)."
+    source: "source needed; check current status"
+
+# ── Linked Programmes (kind: fixed_share, origin: linked_real) ───────
+linked_programmes:
+  - id: "LG1"
+    name: "Modified Interest Subvention Scheme (MISS)"
+    kind: "fixed_share"
+    origin: "linked_real"
+    type: "government"
+    share_percent: 70.0
+    share_basis: "model_assumption"
+    verified: false
+    source: "source needed"
+    real_world_role: "Reduces interest on farm credit; not a premium subsidy"
+    eligible_crops: []
+    eligible_seasons: []
+
+  - id: "LG2"
+    name: "Pradhan Mantri Kisan MaanDhan Yojana (PM-KMY)"
+    kind: "fixed_share"
+    origin: "linked_real"
+    type: "government"
+    share_percent: 65.0
+    share_basis: "model_assumption"
+    verified: false
+    source: "source needed"
+    real_world_role: "Pension scheme for small and marginal farmers; not a premium subsidy"
+    eligible_crops: []
+    eligible_seasons: []
+
+  - id: "LG3"
+    name: "Agriculture Infrastructure Fund (AIF)"
+    kind: "fixed_share"
+    origin: "linked_real"
+    type: "government"
+    share_percent: 80.0
+    share_basis: "model_assumption"
+    verified: false
+    source: "source needed"
+    real_world_role: "Financing facility for farm and post-harvest infrastructure; not a premium subsidy"
+    eligible_crops: []
+    eligible_seasons: []
+
+  - id: "LG4"
+    name: "Pradhan Mantri Kisan Samman Nidhi (PM-KISAN)"
+    kind: "fixed_share"
+    origin: "linked_real"
+    type: "government"
+    share_percent: 90.0
+    share_basis: "model_assumption"
+    verified: false
+    source: "source needed"
+    real_world_role: "Income support payment; not a premium subsidy"
+    eligible_crops: []
+    eligible_seasons: []
+
+  - id: "LG5"
+    name: "Animal Husbandry Infrastructure Development Fund (AHIDF)"
+    kind: "fixed_share"
+    origin: "linked_real"
+    type: "government"
+    share_percent: 75.0
+    share_basis: "model_assumption"
+    verified: false
+    source: "source needed"
+    real_world_role: "Livestock and dairy infrastructure support; not a crop-insurance premium subsidy"
+    eligible_crops: []
+    eligible_seasons: []
+
+  - id: "LG6"
+    name: "PM Formalisation of Micro Food Processing Enterprises (PMFME)"
+    kind: "fixed_share"
+    origin: "linked_real"
+    type: "government"
+    share_percent: 85.0
+    share_basis: "model_assumption"
+    verified: false
+    source: "source needed"
+    real_world_role: "Support for micro food-processing units; not a crop-insurance premium subsidy"
+    eligible_crops: []
+    eligible_seasons: []
+
+  - id: "LG7"
+    name: "Crop Residue Management"
+    kind: "fixed_share"
+    origin: "linked_real"
+    type: "government"
+    share_percent: 5.0
+    share_basis: "model_assumption"
+    verified: false
+    source: "source needed"
+    note: "mainly relevant in northern rice regions; verify"
+    real_world_role: "Support for managing crop stubble; not a premium subsidy"
+    eligible_crops: ["rice"]
+    eligible_seasons: ["kharif"]
+
+  - id: "LP1"
+    name: "Tata AIG Crop Insurance"
+    kind: "fixed_share"
+    origin: "linked_real"
+    type: "private"
+    share_percent: 10.0
+    share_basis: "model_assumption"
+    verified: false
+    source: "source needed"
+    real_world_role: "General insurer that sells and pays claims on crop insurance; it is not a premium funder"
+    eligible_crops: []
+    eligible_seasons: []
+
+  - id: "LP2"
+    name: "Tata Capital Agricultural & Tractor Loans"
+    kind: "fixed_share"
+    origin: "linked_real"
+    type: "private"
+    share_percent: 15.0
+    share_basis: "model_assumption"
+    verified: false
+    source: "source needed"
+    real_world_role: "Lender for farm and tractor loans; not a premium funder"
+    eligible_crops: []
+    eligible_seasons: []
+
+  - id: "LP3"
+    name: "Tata Trusts & Tata Chemicals CSR Programs"
+    kind: "fixed_share"
+    origin: "linked_real"
+    type: "private"
+    share_percent: 35.0
+    share_basis: "model_assumption"
+    verified: false
+    source: "source needed"
+    real_world_role: "CSR programmes; no standing premium-sharing scheme known"
+    eligible_crops: []
+    eligible_seasons: []
+
+  - id: "LP4"
+    name: "Mahindra Finance Agri Loans"
+    kind: "fixed_share"
+    origin: "linked_real"
+    type: "private"
+    share_percent: 20.0
+    share_basis: "model_assumption"
+    verified: false
+    source: "source needed"
+    real_world_role: "Lender for farm loans; not a premium funder"
+    eligible_crops: []
+    eligible_seasons: []
+
+# ── Reference-Only Programs (kind: info, origin: reference) ───────────
+reference_only:
+  - id: "R1"
+    name: "Annadata Suraksha Abhiyaan (Samunnati, CSR and crowdfunded, 2021)"
+    kind: "info"
+    origin: "reference"
+    note: "Campaign, not a standing scheme"
+    source: "India CSR interview, Oct 2021"
+
+  - id: "R2"
+    name: "Modified Interest Subvention Scheme (KCC)"
+    kind: "info"
+    origin: "reference"
+    note: "Reduces loan interest, not premium"
+    source: "source needed"
+
+  - id: "R3"
+    name: "PM-KISAN"
+    kind: "info"
+    origin: "reference"
+    note: "Income support, not premium"
+    source: "source needed"

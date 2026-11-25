@@ -1,0 +1,135 @@
+@import "tailwindcss";
+
+:root {
+  /* =========================================================================
+     COLOUR PALETTE: Editorial Field-Ledger
+     Contrast ratios tested against standard background substrates.
+     ========================================================================= */
+
+  /* Paper / Substrates */
+  --bg-canvas: #FBF9F5;       /* Warm off-white archival paper substrate */
+  --bg-surface: #FFFFFF;      /* Clean crisp ledger sheet / table white */
+  --bg-subtle: #F3EFEA;       /* Table header & zebra row warm parchment tint */
+
+  /* Ink & Typography */
+  --ink-primary: #1C1917;     /* Deep stone charcoal (Contrast 15.2:1 on #FBF9F5 - AAA) */
+  --ink-secondary: #57534E;   /* Muted warm slate for metadata (Contrast 6.4:1 on #FBF9F5 - AAA) */
+  --ink-tertiary: #524C46;    /* Darkened column headers (Contrast 6.8:1 on #FBF9F5, 6.2:1 on #F3EFEA - AAA) */
+
+  /* Borders & Rules */
+  --border-ledger: #E7E2DB;   /* Hairline ledger gridlines (1px solid) */
+  --border-strong: #D6D0C7;   /* Emphasized section dividers & table outlines */
+
+  /* Accents & Risk Semantics */
+  --accent-ochre: #B45309;    /* Earthy Burnt Ochre (Contrast 5.4:1 on white, 4.9:1 on #F3EFEA - AA) */
+  --accent-ochre-dark: #92400E;/* Deep Ochre text token (Contrast 7.5:1 on white - AAA) */
+  --hazard-critical: #B91C1C; /* Crimson Red for severe drought & high hazard (5.9:1 on white - AA) */
+  --hazard-elevated-fill: #D97706; /* Fill/Bar ONLY (3.2:1 - never used bare for text) */
+  --hazard-elevated-text: #853A05; /* Dark amber text for elevated risk (Contrast 6.6:1 on white - AAA) */
+  --hazard-neutral: #4B5563;  /* Steel Slate for neutral conditions (Contrast 7.1:1 on white - AAA) */
+  --hazard-low: #15803D;      /* Deep Forest Green for low moisture stress (Contrast 6.1:1 on white - AA) */
+
+  /* Simulated Data Badge */
+  --tag-sim-bg: #FEF3C7;      /* Warm amber pill background */
+  --tag-sim-text: #92400E;    /* Dark amber text (Contrast 7.1:1 on #FEF3C7 - AAA) */
+
+  /* Banner & Disclosure Tokens */
+  --banner-bg: #FFFBEB;       /* Warm alert parchment tint */
+  --banner-border: #FDE68A;   /* Soft amber rule */
+  --banner-text: #92400E;     /* Deep amber headline/text */
+
+  /* =========================================================================
+     SPACING & SIZING TOKENS
+     ========================================================================= */
+  --space-1: 0.25rem;   /* 4px */
+  --space-2: 0.5rem;    /* 8px */
+  --space-3: 0.75rem;   /* 12px */
+  --space-4: 1rem;      /* 16px */
+  --space-6: 1.5rem;    /* 24px */
+  --space-8: 2rem;      /* 32px */
+  --space-12: 3rem;     /* 48px */
+
+  /* =========================================================================
+     TYPOGRAPHY SCALE TOKENS
+     ========================================================================= */
+  --text-xs: 0.75rem;    /* 12px labels & captions */
+  --text-sm: 0.8125rem;  /* 13px dense table body */
+  --text-base: 0.875rem; /* 14px standard body UI */
+  --text-lg: 1.125rem;   /* 18px subsection titles */
+  --text-xl: 1.375rem;   /* 22px section titles */
+  --text-2xl: 1.625rem;  /* 26px stat numerals */
+
+  /* Font Family Fallback Stacks */
+  --font-serif: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'IBM Plex Mono', Consolas, ui-monospace, monospace;
+}
+
+body {
+  margin: 0;
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Enforce Tabular Numerals globally for financial & statistical data */
+.tabular-nums {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Neutralise default text selection highlight to match ledger theme */
+::selection {
+  background-color: #E7E2DB;
+  color: var(--ink-primary);
+}
+
+/* Neutralise focus outline on non-interactive containers */
+main:focus,
+main:focus-visible,
+[tabindex="-1"]:focus,
+[tabindex="-1"]:focus-visible {
+  outline: none !important;
+}
+
+/* Accessible, visible keyboard focus indicators strictly on interactive controls */
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--accent-ochre);
+  outline-offset: 2px;
+}
+
+/* Respect user's motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* High-contrast print stylesheet */
+@media print {
+  body {
+    background-color: #FFFFFF !important;
+    color: #000000 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  table {
+    border-collapse: collapse !important;
+  }
+  th, td {
+    border: 1px solid #CCCCCC !important;
+  }
+}

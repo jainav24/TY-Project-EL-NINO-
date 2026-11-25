@@ -1,0 +1,66 @@
+name: CI Gate
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  backend-lint-and-tests:
+    name: Backend Lint (Ruff) & Tests (Pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Locate project root and install dependencies
+        run: |
+          if [ -d "agririsk/backend" ]; then
+            cd agririsk
+          fi
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt
+          pip install ruff pytest
+
+      - name: Run Ruff Lint
+        run: |
+          if [ -d "agririsk/backend" ]; then
+            cd agririsk
+          fi
+          ruff check backend
+
+      - name: Run Pytest Suite
+        run: |
+          if [ -d "agririsk/backend" ]; then
+            cd agririsk
+          fi
+          pytest backend/tests
+
+  frontend-typecheck-and-build:
+    name: Frontend Typecheck & Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install and Build Frontend
+        run: |
+          if [ -d "agririsk/frontend" ]; then
+            cd agririsk/frontend
+          else
+            cd frontend
+          fi
+          npm ci
+          npm run build
