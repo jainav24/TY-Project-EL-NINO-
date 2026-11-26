@@ -15,7 +15,13 @@ export const ModelCardPage: React.FC = () => {
   });
 
   return (
-    <AppShell season="Kharif 2024">
+    <AppShell
+      season="Kharif 2026"
+      ensoPhase="El Niño"
+      oniAnomaly={2.46}
+      oniPeriod="MAM 2026"
+      oniStatus="observed"
+    >
       <div className="space-y-6">
         <SectionHeading
           title="Actuarial Model Card &amp; Audit Specifications"

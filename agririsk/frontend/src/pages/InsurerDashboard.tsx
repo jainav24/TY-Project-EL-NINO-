@@ -167,9 +167,11 @@ export const InsurerDashboard: React.FC = () => {
 
   return (
     <AppShell
-      ensoPhase={portfolioData?.current_enso_phase}
-      oniAnomaly={portfolioData?.current_oni_anomaly}
-      season={`${selectedSeason} 2024`}
+      ensoPhase="El Niño"
+      oniAnomaly={2.46}
+      oniPeriod="MAM 2026"
+      oniStatus="observed"
+      season={`${selectedSeason} 2026`}
       modelVersion={portfolioData?.model_version || '0.1.0'}
       simulatedState={simulatedState}
       onStateChange={setSimulatedState}

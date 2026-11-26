@@ -56,7 +56,11 @@ export const ScenarioLab: React.FC = () => {
 
   return (
     <AppShell
-      season="Kharif 2024"
+      season="Kharif 2026"
+      ensoPhase="El Niño"
+      oniAnomaly={2.46}
+      oniPeriod="MAM 2026"
+      oniStatus="observed"
       modelVersion="0.2.0"
       simulatedState={simulatedState}
       onStateChange={setSimulatedState}

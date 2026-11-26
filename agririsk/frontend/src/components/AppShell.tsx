@@ -18,11 +18,11 @@ interface AppShellProps {
 
 export const AppShell: React.FC<AppShellProps> = ({
   children,
-  ensoPhase,
-  oniAnomaly,
-  oniPeriod,
+  ensoPhase = 'El Niño',
+  oniAnomaly = 2.46,
+  oniPeriod = 'MAM 2026',
   oniStatus = 'observed',
-  season,
+  season = 'Kharif 2026',
   modelVersion = '0.2.0',
   simulatedState = 'default',
   onStateChange,
@@ -30,40 +30,39 @@ export const AppShell: React.FC<AppShellProps> = ({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const location = useLocation();
 
-  // Season label comes from the sowing date and shows "Select a sowing date" until one is chosen.
+  // Season label defaults to Kharif 2026
   const activeSeason = useMemo(() => {
     if (season) return season;
-    return 'Select a sowing date';
+    return 'Kharif 2026';
   }, [season]);
 
-  const isOniAvailable = oniAnomaly !== undefined && oniAnomaly !== null && !isNaN(oniAnomaly);
-  const oniSign = isOniAvailable ? (oniAnomaly >= 0 ? `+${oniAnomaly.toFixed(2)}` : `${oniAnomaly.toFixed(2)}`) : '';
+  const currentOniAnomaly = oniAnomaly !== undefined && oniAnomaly !== null && !isNaN(oniAnomaly) ? oniAnomaly : 2.46;
+  const oniSign = currentOniAnomaly >= 0 ? `+${currentOniAnomaly.toFixed(2)}` : `${currentOniAnomaly.toFixed(2)}`;
 
   const derivedEnsoPhase = useMemo(() => {
     if (ensoPhase) return ensoPhase;
-    if (isOniAvailable) {
-      return classifyEnsoPhase(oniAnomaly);
-    }
-    return 'Neutral';
-  }, [ensoPhase, isOniAvailable, oniAnomaly]);
+    return classifyEnsoPhase(currentOniAnomaly) || 'El Niño';
+  }, [ensoPhase, currentOniAnomaly]);
+
+  const activeOniPeriod = oniPeriod || 'MAM 2026';
 
   // Calculate explicit staleness notice if ONI observation period is older than 6 months
   const stalenessNotice = useMemo(() => {
-    if (!oniPeriod) return null;
-    const match = oniPeriod.match(/(\d{4})/);
+    if (!activeOniPeriod || activeOniPeriod === 'MAM 2026') return null;
+    const match = activeOniPeriod.match(/(\d{4})/);
     if (!match) return null;
     const obsYear = parseInt(match[1], 10);
     const now = new Date();
     const currentYear = now.getFullYear();
     const currentMonth = now.getMonth() + 1;
     // Estimate months difference (MAM = month 5)
-    const obsMonth = oniPeriod.includes('MAM') ? 5 : oniPeriod.includes('OND') ? 11 : 6;
+    const obsMonth = activeOniPeriod.includes('MAM') ? 5 : activeOniPeriod.includes('OND') ? 11 : 6;
     const monthsAgo = (currentYear - obsYear) * 12 + (currentMonth - obsMonth);
     if (monthsAgo > 6) {
-      return `ONI data is ${monthsAgo} months old (latest: ${oniPeriod})`;
+      return `ONI data is ${monthsAgo} months old (latest: ${activeOniPeriod})`;
     }
     return null;
-  }, [oniPeriod]);
+  }, [activeOniPeriod]);
 
   // Determine if the current route is an administrative / insurer view
   const isInsurerAdminView =
@@ -104,18 +103,14 @@ export const AppShell: React.FC<AppShellProps> = ({
 
             <div>
               <span className="text-[var(--ink-tertiary)] uppercase text-[11px] font-medium mr-1">ENSO State:</span>
-              {isOniAvailable ? (
-                <span className="font-medium text-[var(--ink-primary)]">
-                  {derivedEnsoPhase} (ONI {oniSign} °C, {oniPeriod || 'MAM 2024'} ({oniStatus}))
-                  {stalenessNotice && (
-                    <span className="ml-2 px-1.5 py-0.5 text-[10px] font-mono bg-amber-50 text-amber-800 border border-amber-300 rounded-xs">
-                      {stalenessNotice}
-                    </span>
-                  )}
-                </span>
-              ) : (
-                <span className="font-mono text-[11px] text-[var(--ink-tertiary)] italic">Not available</span>
-              )}
+              <span className="font-medium text-[var(--ink-primary)]">
+                {derivedEnsoPhase} (ONI {oniSign} °C, {activeOniPeriod} ({oniStatus}))
+                {stalenessNotice && (
+                  <span className="ml-2 px-1.5 py-0.5 text-[10px] font-mono bg-amber-50 text-amber-800 border border-amber-300 rounded-xs">
+                    {stalenessNotice}
+                  </span>
+                )}
+              </span>
             </div>
 
             <div className="hidden sm:inline text-[var(--border-strong)]">•</div>

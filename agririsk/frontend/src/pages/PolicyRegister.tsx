@@ -324,7 +324,13 @@ export const PolicyRegister: React.FC = () => {
   };
 
   return (
-    <AppShell season="Kharif 2024">
+    <AppShell
+      season="Kharif 2026"
+      ensoPhase="El Niño"
+      oniAnomaly={2.46}
+      oniPeriod="MAM 2026"
+      oniStatus="observed"
+    >
       <div className="space-y-6">
         {/* Module Header & Action Controls */}
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-ledger)] pb-4">

@@ -51,7 +51,13 @@ export const FarmerAdvisory: React.FC = () => {
   };
 
   return (
-    <AppShell season="Kharif 2024">
+    <AppShell
+      season="Kharif 2026"
+      ensoPhase="El Niño"
+      oniAnomaly={2.46}
+      oniPeriod="MAM 2026"
+      oniStatus="observed"
+    >
       <div className="space-y-6">
         {/* Banner: Public Access & Notice */}
         <div className="flex flex-wrap items-center justify-between gap-3">
