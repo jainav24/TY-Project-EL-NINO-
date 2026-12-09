@@ -985,7 +985,7 @@ def post_quote_funding(
             )
         inferred_season = "Rabi" if crop in ("Gram", "Wheat") else "Kharif"
         season = payload.season or inferred_season
-        year = payload.year or 2024
+        year = payload.year or 2026
         sow_dt = payload.sowing_date or (
             f"{year}-06-20" if season.lower() == "kharif" else f"{year}-10-15"
         )
@@ -1610,7 +1610,7 @@ def post_issue_policy(
 
     inferred_season = "Rabi" if crop in ("Gram", "Wheat") else "Kharif"
     season = params.get("season") or inferred_season
-    year = int(params.get("year") or 2024)
+    year = int(params.get("year") or 2026)
     sow_dt = params.get("sowing_date") or (
         f"{year}-06-20" if season.lower() == "kharif" else f"{year}-10-15"
     )
