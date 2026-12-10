@@ -1,8 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
+import { useMeta } from '../context/MetaContext';
 import { classifyEnsoPhase } from '../lib/enso';
 import { DataTag } from './DataTag';
 import { HelpAssistant } from './HelpAssistant';
+
+const ONI_SEASON_END_MONTH: Record<string, number> = {
+  NDJ: 1, DJF: 2, JFM: 3, FMA: 4, MAM: 5, AMJ: 6,
+  MJJ: 7, JJA: 8, JAS: 9, ASO: 10, SON: 11, OND: 12,
+};
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -18,51 +24,60 @@ interface AppShellProps {
 
 export const AppShell: React.FC<AppShellProps> = ({
   children,
-  ensoPhase = 'El Niño',
-  oniAnomaly = 2.46,
-  oniPeriod = 'MAM 2026',
-  oniStatus = 'observed',
-  season = 'Kharif 2026',
-  modelVersion = '0.2.0',
+  ensoPhase,
+  oniAnomaly,
+  oniPeriod,
+  oniStatus,
+  season,
+  modelVersion,
   simulatedState = 'default',
   onStateChange,
 }) => {
+  const meta = useMeta();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const location = useLocation();
 
-  // Season label defaults to Kharif 2026
   const activeSeason = useMemo(() => {
-    if (season) return season;
-    return 'Kharif 2026';
-  }, [season]);
+    return season || meta.climate_banner.default_season_label;
+  }, [season, meta.climate_banner.default_season_label]);
 
-  const currentOniAnomaly = oniAnomaly !== undefined && oniAnomaly !== null && !isNaN(oniAnomaly) ? oniAnomaly : 2.46;
+  const effectiveOniStatus = oniStatus || meta.climate_banner.latest_observed_oni_status;
+  const activeModelVersion = modelVersion || meta.model_version;
+
+  const currentOniAnomaly =
+    oniAnomaly !== undefined && oniAnomaly !== null && !isNaN(oniAnomaly)
+      ? oniAnomaly
+      : meta.climate_banner.latest_observed_oni;
   const oniSign = currentOniAnomaly >= 0 ? `+${currentOniAnomaly.toFixed(2)}` : `${currentOniAnomaly.toFixed(2)}`;
 
   const derivedEnsoPhase = useMemo(() => {
     if (ensoPhase) return ensoPhase;
-    return classifyEnsoPhase(currentOniAnomaly) || 'El Niño';
-  }, [ensoPhase, currentOniAnomaly]);
+    return (
+      classifyEnsoPhase(
+        currentOniAnomaly,
+        meta.climate_banner.enso_el_nino_threshold,
+        meta.climate_banner.enso_la_nina_threshold
+      ) || meta.climate_banner.current_enso_phase
+    );
+  }, [ensoPhase, currentOniAnomaly, meta.climate_banner]);
 
-  const activeOniPeriod = oniPeriod || 'MAM 2026';
+  const activeOniPeriod = oniPeriod || meta.climate_banner.latest_observed_oni_period;
 
-  // Calculate explicit staleness notice if ONI observation period is older than 6 months
+  // Calculate explicit staleness notice if ONI observation period is older than configured cache threshold
   const stalenessNotice = useMemo(() => {
-    if (!activeOniPeriod || activeOniPeriod === 'MAM 2026') return null;
-    const match = activeOniPeriod.match(/(\d{4})/);
+    if (!activeOniPeriod) return null;
+    const match = activeOniPeriod.match(/^([A-Z]{3})\s+(\d{4})/);
     if (!match) return null;
-    const obsYear = parseInt(match[1], 10);
+    const obsMonth = ONI_SEASON_END_MONTH[match[1]];
+    const obsYear = parseInt(match[2], 10);
+    if (!obsMonth || isNaN(obsYear)) return null;
     const now = new Date();
-    const currentYear = now.getFullYear();
-    const currentMonth = now.getMonth() + 1;
-    // Estimate months difference (MAM = month 5)
-    const obsMonth = activeOniPeriod.includes('MAM') ? 5 : activeOniPeriod.includes('OND') ? 11 : 6;
-    const monthsAgo = (currentYear - obsYear) * 12 + (currentMonth - obsMonth);
-    if (monthsAgo > 6) {
+    const monthsAgo = (now.getFullYear() - obsYear) * 12 + (now.getMonth() + 1 - obsMonth);
+    if (monthsAgo > meta.sowing_window_limits.max_oni_cache_staleness_months) {
       return `ONI data is ${monthsAgo} months old (latest: ${activeOniPeriod})`;
     }
     return null;
-  }, [activeOniPeriod]);
+  }, [activeOniPeriod, meta.sowing_window_limits.max_oni_cache_staleness_months]);
 
   // Determine if the current route is an administrative / insurer view
   const isInsurerAdminView =
@@ -104,7 +119,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             <div>
               <span className="text-[var(--ink-tertiary)] uppercase text-[11px] font-medium mr-1">ENSO State:</span>
               <span className="font-medium text-[var(--ink-primary)]">
-                {derivedEnsoPhase} (ONI {oniSign} °C, {activeOniPeriod} ({oniStatus}))
+                {derivedEnsoPhase} (ONI {oniSign} °C, {activeOniPeriod} ({effectiveOniStatus}))
                 {stalenessNotice && (
                   <span className="ml-2 px-1.5 py-0.5 text-[10px] font-mono bg-amber-50 text-amber-800 border border-amber-300 rounded-xs">
                     {stalenessNotice}
@@ -117,7 +132,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
             <div className="hidden sm:block">
               <span className="text-[var(--ink-tertiary)] uppercase text-[11px] font-medium mr-1">Model:</span>
-              <span className="font-mono text-[var(--ink-primary)]">v{modelVersion} (Cox-PH)</span>
+              <span className="font-mono text-[var(--ink-primary)]">v{activeModelVersion} ({meta.model_family})</span>
             </div>
 
             {/* Persistent Simulated Data Tag */}
@@ -390,10 +405,10 @@ export const AppShell: React.FC<AppShellProps> = ({
       <footer className="border-t border-[var(--border-ledger)] bg-[var(--bg-surface)] py-6 px-4 text-[12px] text-[var(--ink-secondary)]">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-3">
           <p>
-            AgriRisk AI &copy; 2024–2026. B2B/B2G Actuarial Risk Intelligence Model for PMFBY-empaneled insurers &amp; state departments.
+            AgriRisk AI &middot; {meta.model_family} Risk Intelligence Model for empanelled insurers &amp; state departments.
           </p>
           <p className="text-[11px] text-[var(--ink-tertiary)]">
-            Pilot Geography: 12 Rain-fed Districts, Maharashtra (Vidarbha &amp; Marathwada). Area-level risk only.
+            Pilot Geography: {meta.districts.length} Rain-fed Districts, {meta.pilot_state}. Area-level risk only.
           </p>
         </div>
       </footer>

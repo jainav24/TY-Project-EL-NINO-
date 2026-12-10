@@ -87,6 +87,63 @@ class PricingConfig:
     # ── Model & Data Provenance ──────────────────────────────────────────────
     model_version: str = "0.2.0"
     data_source: str = "synthetic"
+    model_family: str = "Cox Proportional Hazards"
+    quote_validity_days: int = 14
+    parameter_uncertainty_band_pct: int = 80
+    vulnerability_window_days: str = "Days 60 to 120"
+    enso_el_nino_threshold: float = 0.5
+    enso_la_nina_threshold: float = -0.5
+
+    # ── Validation & UI Option Bounds (Single Source of Truth) ───────────────
+    area_acres_min: float = 0.5
+    area_acres_max: float = 100.0
+    area_acres_default: float = 5.0
+    sum_insured_per_acre_min_inr: float = 10000.0
+    sum_insured_per_acre_max_inr: float = 100000.0
+    sum_insured_per_acre_default_inr: float = 30000.0
+    advisory_oni_severe_threshold: float = 1.5
+    advisory_risk_severe_pct: float = 22.5
+    advisory_risk_elevated_pct: float = 16.8
+    advisory_risk_low_pct: float = 8.2
+    advisory_risk_moderate_pct: float = 11.5
+    instalments_min: int = 1
+    instalments_max: int = 12
+    instalments_default: int = 3
+    financing_term_options: List[int] = field(default_factory=lambda: [1, 2, 3, 4, 6])
+    financing_rate_options: List[Dict[str, Any]] = field(
+        default_factory=lambda: [
+            {"rate_pct": 0.0, "label": "0.0% (Zero-Interest Extension Scheme)"},
+            {"rate_pct": 2.0, "label": "2.0% (Subsidised Priority Sector Rate)"},
+            {"rate_pct": 4.0, "label": "4.0% (Default Smallholder Actuarial Rate)"},
+            {"rate_pct": 6.0, "label": "6.0% (Standard Agricultural Lending Rate)"},
+            {"rate_pct": 10.0, "label": "10.0% (Upper Cap Ceiling)"},
+        ]
+    )
+    custom_scheme_share_min_pct: float = 0.1
+    custom_scheme_share_max_pct: float = 100.0
+    custom_scheme_name_min_len: int = 3
+    custom_scheme_name_max_len: int = 60
+    age_min: int = 18
+    age_max: int = 100
+    password_min_len: int = 10
+    password_max_len: int = 128
+    full_name_min_len: int = 2
+    full_name_max_len: int = 80
+    land_ref_max_len: int = 40
+    no_land_record_value: str = "No land record (tenant or shared holding)"
+    consent_version: str = "v1.0"
+    supported_languages: List[str] = field(default_factory=lambda: ["English", "Hindi", "Marathi"])
+    gender_options: List[str] = field(
+        default_factory=lambda: ["Female", "Male", "Other", "Prefer not to say"]
+    )
+    what_if_portfolio_size_min: int = 1
+    what_if_portfolio_size_max: int = 50000
+    what_if_portfolio_size_default: int = 100
+    what_if_sum_insured_min_inr: float = 100000.0
+    what_if_sum_insured_max_inr: float = 5000000000.0
+    what_if_sum_insured_default_inr: float = 45000000.0
+    assistant_max_chars: int = 1000
+    demo_account_label: str = "Demonstration farmer account"
 
     # ── Custom Schemes Settings (Part R10 Change 2) ──────────────────────────
     custom_schemes_enabled: bool = True

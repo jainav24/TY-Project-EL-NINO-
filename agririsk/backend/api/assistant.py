@@ -65,8 +65,8 @@ class AssistantRequest(BaseModel):
 
 class AssistantResponse(BaseModel):
     reply: str
-    data_source: str = "synthetic"
-    model_version: str = "0.2.0"
+    data_source: str = pricing_config.data_source
+    model_version: str = pricing_config.model_version
     source_entries: List[str]
     mode: Literal["ai", "fallback"]
     disclaimer: str = (
@@ -672,17 +672,17 @@ def build_deterministic_fallback(
         if lang == "hi":
             return (
                 "यह जानकारी उपलब्ध नहीं है। ऐप की कार्यप्रणाली समझने के लिए /quote या /advisory पेज देखें, "
-                "या किसान कॉल सेंटर (1800-180-1551) पर संपर्क करें।"
+                f"या किसान कॉल सेंटर ({settings.KISAN_CALL_CENTRE_HELPLINE}) पर संपर्क करें।"
             )
         elif lang == "mr":
             return (
                 "ही माहिती उपलब्ध नाही. अधिक माहितीसाठी /quote किंवा /advisory पेज पहा, "
-                "किंवा किसान कॉल सेंटर (1800-180-1551) वर संपर्क साधा."
+                f"किंवा किसान कॉल सेंटर ({settings.KISAN_CALL_CENTRE_HELPLINE}) वर संपर्क साधा."
             )
         return (
             "Information on this topic is not available in the model glossary. "
             "Please consult the relevant page (/quote, /policies, or /advisory) "
-            "or contact the Kisan Call Centre (1800-180-1551)."
+            f"or contact the Kisan Call Centre ({settings.KISAN_CALL_CENTRE_HELPLINE})."
         )
 
     entry_key, entry = entries[0]

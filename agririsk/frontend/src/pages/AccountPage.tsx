@@ -3,11 +3,13 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { AppShell } from '../components/AppShell';
 import { useAuth } from '../context/AuthContext';
+import { useMeta } from '../context/MetaContext';
 import { fetchMyPolicies, deleteAccount } from '../lib/api';
 import type { PolicyRecord } from '../lib/api';
 
 export const AccountPage: React.FC = () => {
   const { user, isLoading, login, register, logout, refreshUser } = useAuth();
+  const meta = useMeta();
   const navigate = useNavigate();
 
   // Auth form state if unauthenticated
@@ -193,7 +195,7 @@ export const AccountPage: React.FC = () => {
                       required
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      placeholder="e.g. Tukaram Shinde / तुकाराम शिंदे"
+                      placeholder="e.g. Full Name"
                       className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                     />
                     <p className="text-[11px] text-slate-500 mt-0.5">Unicode and Devanagari script supported.</p>
@@ -216,7 +218,7 @@ export const AccountPage: React.FC = () => {
                       required
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Min 10 characters"
+                      placeholder={`Min ${meta.validation.password_len.min} characters`}
                       className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                     />
                   </div>
@@ -315,7 +317,7 @@ export const AccountPage: React.FC = () => {
                   <div className="text-slate-400 text-3xl">📋</div>
                   <p className="text-sm font-medium text-slate-700">No policies registered yet</p>
                   <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                    You have not bound any crop insurance policies. Complete the 5-step underwriting process to generate a policy.
+                    You have not bound any crop insurance policies. Complete the underwriting process to generate a policy.
                   </p>
                   <Link
                     to="/apply"

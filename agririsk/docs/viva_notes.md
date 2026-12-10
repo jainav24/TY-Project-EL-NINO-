@@ -79,7 +79,7 @@ Claim-level policy microdata from PMFBY is confidential and legally proprietary 
 
 Therefore, claim events and times-to-failure were generated from a **rigorous, documented Data-Generating Process (DGP)** grounded in real historical climate observations:
 - **Real Observed Data:** Historical monthly Oceanic Niño Index (ONI) records from the NOAA Climate Prediction Center (1990–2023) and antecedent monsoon rainfall deviations from the India Meteorological Department (IMD).
-- **Synthetic DGP:** Claim triggers were simulated using a non-homogeneous Gompertz-Weibull accelerated hazard process ($\text{shape } \alpha = 1.6$, $\text{scale } \lambda = 280\text{ days}$) conditioned on actual lagged ONI values, historical rainfall deviations, and district/crop fixed effects.
+- **Synthetic DGP:** Claim triggers were simulated using a non-homogeneous Weibull hazard process ($\text{shape } \rho = 1.4$, $\text{scale } \lambda = 0.00015$) conditioned on actual lagged ONI values, historical rainfall deviations, and district/crop fixed effects.
 - **Honesty Rule:** All generated metrics, API responses, and database records carry explicit provenance markers (`data_source = "synthetic"`), and persistent "Simulated data" banners are rendered throughout the user interface.
 
 ---
@@ -89,7 +89,7 @@ Therefore, claim events and times-to-failure were generated from a **rigorous, d
 The pricing pipeline evaluates four deterministic formulas:
 1. **Cumulative Claim Probability:**
    $$P = 1 - S(T_{\text{season}} \mid x) = 1 - \exp\left(-\Lambda_0(T_{\text{season}}) \cdot \exp(\beta^\top x)\right)$$
-   where $T_{\text{season}}$ is crop maturity (e.g., 120 days for Soybean, 150 days for Cotton), $\Lambda_0(t)$ is the Breslow cumulative baseline hazard, and $\beta$ represents the fitted Cox coefficients.
+   where $T_{\text{season}}$ is crop maturity (e.g., 105 days for Soybean, 165 days for Cotton), $\Lambda_0(t)$ is the Breslow cumulative baseline hazard, and $\beta$ represents the fitted Cox coefficients.
 2. **Expected Loss (Pure Premium):**
    $$\text{Expected Loss (INR)} = P \times \text{Sum Insured (INR)} \times \text{Severity}$$
 3. **Commercial Premium:**
@@ -103,7 +103,7 @@ The pricing pipeline evaluates four deterministic formulas:
 - **Severity = 60%** (`DEFAULT_SEVERITY = 0.60`): Assumption representing the expected proportion of sum insured forfeited when a drought claim triggers.
 - **Safety Loading = 25%** (`DEFAULT_LOADING = 0.25`): Assumption covering insurer underwriting expenses, administrative overhead, and extreme climate volatility capital buffer.
 - **Sponsor Contribution = 30%** (Configurable range 25%–35%): Assumption representing hypothetical private/CSR co-financing.
-- **Farmer Cap = INR 200/acre** (`DEFAULT_FARMER_CAP_PER_ACRE = 200.0`): Statutory affordability threshold.
+- **Farmer Cap = INR 200/acre** (`farmer_cap_per_acre_inr = 200.0`, controlled by `FARMER_CAP_ENABLED`, default `false`): Optional affordability policy switch.
 
 ---
 

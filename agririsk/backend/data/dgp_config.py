@@ -38,6 +38,14 @@ class DGPConfig:
     # Temporal range: 34 crop years
     start_year: int = 1990
     end_year: int = 2023
+    dgp_version: str = "1.0.0"
+    temporal_holdout_train_label: str = "1990–2014"
+    temporal_holdout_test_label: str = "2015–2023"
+    spatial_holdout_train_districts: int = 8
+    spatial_holdout_test_districts: int = 4
+    spatial_holdout_districts: List[str] = field(
+        default_factory=lambda: ["Beed", "Nanded", "Parbhani", "Latur"]
+    )
 
     # Baseline Weibull hazard parameters: h_0(t) = lambda * rho * t^(rho - 1)
     # Shape rho > 1: increasing hazard as crop advances through flowering/grain filling

@@ -5,6 +5,7 @@ import { AppShell } from '../components/AppShell';
 import { SectionHeading } from '../components/SectionHeading';
 import { DataTag } from '../components/DataTag';
 import { ErrorState } from '../components/ErrorState';
+import { useMeta } from '../context/MetaContext';
 import {
   fetchPolicies,
   fetchPolicyDetail,
@@ -19,21 +20,6 @@ import type {
 import {
   formatCurrencyPaisa,
 } from '../lib/formatters';
-
-const DISTRICTS = [
-  'All', 'Akola', 'Amravati', 'Buldhana', 'Washim', 'Yavatmal', 'Wardha',
-  'Nagpur', 'Chandrapur', 'Nanded', 'Parbhani', 'Beed', 'Jalna'
-];
-
-const CROPS = ['All', 'Soybean', 'Cotton', 'Pigeon Pea', 'Jowar', 'Rice', 'Gram', 'Wheat'];
-const SEASONS = ['All', 'Kharif', 'Rabi'];
-const TIERS = [
-  { value: 'All', label: 'All Tiers' },
-  { value: '1', label: 'Tier 1 — Standard Cover' },
-  { value: '2', label: 'Tier 2 — Elevated Cover' },
-  { value: '3', label: 'Tier 3 — High Risk Cover' },
-];
-const STATUSES = ['All', 'Active', 'Claimed', 'Matured'];
 
 type SortKey =
   | 'policy_id'
@@ -51,7 +37,17 @@ type SortKey =
 type SortDirection = 'asc' | 'desc';
 
 export const PolicyRegister: React.FC = () => {
+  const meta = useMeta();
   const queryClient = useQueryClient();
+
+  const districtsFilter = useMemo(() => ['All', ...meta.districts], [meta.districts]);
+  const cropsFilter = useMemo(() => ['All', ...meta.crops], [meta.crops]);
+  const seasonsFilter = useMemo(() => ['All', ...meta.seasons], [meta.seasons]);
+  const tiersFilter = useMemo(
+    () => [{ value: 'All', label: 'All Tiers' }, ...meta.risk_tiers.map((t) => ({ value: String(t.tier), label: t.label }))],
+    [meta.risk_tiers]
+  );
+  const statusesFilter = useMemo(() => ['All', ...meta.statuses], [meta.statuses]);
 
   // Filter States
   const [districtFilter, setDistrictFilter] = useState('All');
@@ -243,9 +239,9 @@ export const PolicyRegister: React.FC = () => {
         govtTotal: 0,
         csrTotal: 0,
         farmerTotal: 0,
-        govtPct: 67.0,
-        csrPct: 30.0,
-        farmerPct: 3.0,
+        govtPct: 0.0,
+        csrPct: 0.0,
+        farmerPct: 0.0,
       };
     }
     const totalPremium = policies.reduce((acc, p) => acc + (p.gross_premium_inr ?? (p.premium_lakh * 100000)), 0);
@@ -253,18 +249,15 @@ export const PolicyRegister: React.FC = () => {
     const govtTotal = policies.reduce((acc, p) => acc + (p.govt_premium_inr ?? 0), 0);
     const csrTotal = policies.reduce((acc, p) => acc + (p.csr_premium_inr ?? 0), 0);
 
-    const effGovt = govtTotal > 0 ? govtTotal : totalPremium * 0.67;
-    const effCsr = csrTotal > 0 ? csrTotal : totalPremium * 0.30;
-
     return {
       totalUnits: policies.length,
       totalPremium,
-      govtTotal: effGovt,
-      csrTotal: effCsr,
+      govtTotal,
+      csrTotal,
       farmerTotal,
-      govtPct: totalPremium > 0 ? (effGovt / totalPremium) * 100 : 67.0,
-      csrPct: totalPremium > 0 ? (effCsr / totalPremium) * 100 : 30.0,
-      farmerPct: totalPremium > 0 ? (farmerTotal / totalPremium) * 100 : 3.0,
+      govtPct: totalPremium > 0 ? (govtTotal / totalPremium) * 100 : 0.0,
+      csrPct: totalPremium > 0 ? (csrTotal / totalPremium) * 100 : 0.0,
+      farmerPct: totalPremium > 0 ? (farmerTotal / totalPremium) * 100 : 0.0,
     };
   }, [policies]);
 
@@ -324,13 +317,7 @@ export const PolicyRegister: React.FC = () => {
   };
 
   return (
-    <AppShell
-      season="Kharif 2026"
-      ensoPhase="El Niño"
-      oniAnomaly={2.46}
-      oniPeriod="MAM 2026"
-      oniStatus="observed"
-    >
+    <AppShell>
       <div className="space-y-6">
         {/* Module Header & Action Controls */}
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-ledger)] pb-4">
@@ -439,7 +426,7 @@ export const PolicyRegister: React.FC = () => {
                   {formatCurrencyPaisa(simulationResult.total_simulated_claims_inr)}
                 </span>
                 <span className="text-[11px] text-[var(--ink-secondary)] block">
-                  60% severity on triggered units
+                  {meta.assumptions.loss_severity_pct}% severity on triggered units
                 </span>
               </div>
 
@@ -565,7 +552,7 @@ export const PolicyRegister: React.FC = () => {
                 onChange={(e) => { setDistrictFilter(e.target.value); setCurrentPage(1); }}
                 className="w-full bg-white border border-[var(--border-ledger)] px-2.5 py-1.5 text-[12px]"
               >
-                {DISTRICTS.map((d) => (
+                {districtsFilter.map((d) => (
                   <option key={d} value={d}>{d}</option>
                 ))}
               </select>
@@ -582,7 +569,7 @@ export const PolicyRegister: React.FC = () => {
                 onChange={(e) => { setCropFilter(e.target.value); setCurrentPage(1); }}
                 className="w-full bg-white border border-[var(--border-ledger)] px-2.5 py-1.5 text-[12px]"
               >
-                {CROPS.map((c) => (
+                {cropsFilter.map((c) => (
                   <option key={c} value={c}>{c}</option>
                 ))}
               </select>
@@ -599,7 +586,7 @@ export const PolicyRegister: React.FC = () => {
                 onChange={(e) => { setSeasonFilter(e.target.value); setCurrentPage(1); }}
                 className="w-full bg-white border border-[var(--border-ledger)] px-2.5 py-1.5 text-[12px]"
               >
-                {SEASONS.map((s) => (
+                {seasonsFilter.map((s) => (
                   <option key={s} value={s}>{s}</option>
                 ))}
               </select>
@@ -616,7 +603,7 @@ export const PolicyRegister: React.FC = () => {
                 onChange={(e) => { setTierFilter(e.target.value); setCurrentPage(1); }}
                 className="w-full bg-white border border-[var(--border-ledger)] px-2.5 py-1.5 text-[12px]"
               >
-                {TIERS.map((t) => (
+                {tiersFilter.map((t) => (
                   <option key={t.value} value={t.value}>{t.label}</option>
                 ))}
               </select>
@@ -633,7 +620,7 @@ export const PolicyRegister: React.FC = () => {
                 onChange={(e) => { setStatusFilter(e.target.value); setCurrentPage(1); }}
                 className="w-full bg-white border border-[var(--border-ledger)] px-2.5 py-1.5 text-[12px]"
               >
-                {STATUSES.map((st) => (
+                {statusesFilter.map((st) => (
                   <option key={st} value={st}>{st}</option>
                 ))}
               </select>
@@ -1127,14 +1114,14 @@ export const PolicyRegister: React.FC = () => {
                           </span>
                         </div>
                         <div>
-                          <span className="text-[var(--ink-tertiary)] block">80% Uncertainty Band:</span>
+                          <span className="text-[var(--ink-tertiary)] block">{meta.assumptions.parameter_uncertainty_band_pct}% Uncertainty Band:</span>
                           <span className="font-mono text-[var(--ink-secondary)]">
                             [{policyDetail.quote_details.claim_prob_parameter_uncertainty_interval?.[0]}%,{' '}
                             {policyDetail.quote_details.claim_prob_parameter_uncertainty_interval?.[1]}%]
                           </span>
                         </div>
                         <div>
-                          <span className="text-[var(--ink-tertiary)] block">Expected Loss (Severity 60%):</span>
+                          <span className="text-[var(--ink-tertiary)] block">Expected Loss (Severity {meta.assumptions.loss_severity_pct}%):</span>
                           <span className="font-mono font-bold text-[var(--ink-primary)]">
                             {formatCurrencyPaisa(policyDetail.quote_details.expected_loss_inr)}
                           </span>
@@ -1148,7 +1135,7 @@ export const PolicyRegister: React.FC = () => {
                         <div>
                           <span className="text-[var(--ink-tertiary)] block">Farmer Cap Binding:</span>
                           <span className="font-medium text-[var(--ink-primary)]">
-                            {policyDetail.quote_details.farmer_cap_bound ? 'Bound at ₹200.00/ac' : 'Uncapped'}
+                            {policyDetail.quote_details.farmer_cap_bound ? `Bound at ₹${meta.assumptions.farmer_cap_per_acre_inr.toFixed(2)}/ac` : 'Uncapped'}
                           </span>
                         </div>
                       </div>

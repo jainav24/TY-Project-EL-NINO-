@@ -14,6 +14,22 @@ export interface DistrictHazardRank {
   total_sum_insured_lakh: number;
 }
 
+export interface PortfolioSurvivalPoint {
+  day: number;
+  neutral: number;
+  moderate: number;
+  strong: number;
+}
+
+export interface CropBenchmarkItem {
+  name: string;
+  season_days: number;
+  neutral_risk_pct: number;
+  moderate_risk_pct: number;
+  strong_risk_pct: number;
+  surge_pct: number;
+}
+
 export interface PortfolioRiskResponse {
   data_source: string;
   model_version: string;
@@ -28,6 +44,8 @@ export interface PortfolioRiskResponse {
   total_current_claims: number;
   overall_claim_surge_pct: number;
   district_rankings: DistrictHazardRank[];
+  survival_curves?: PortfolioSurvivalPoint[];
+  crop_benchmarks?: CropBenchmarkItem[];
 }
 
 export interface TemporalWindowPayout {
@@ -167,6 +185,9 @@ export interface FundingBreakdown {
   raw_total_pct?: number;
   adjusted?: boolean;
   farmer_capped: boolean;
+  cap_topup_inr?: number;
+  cap_topup_pct?: number;
+  cap_enabled?: boolean;
   farmer_share_of_sum_insured_pct: number;
   government_scheme_id?: string;
   private_scheme_id?: string;
@@ -232,6 +253,8 @@ export interface QuoteResponse {
   expected_loss_lakh: number;
   gross_premium_inr: number;
   premium_lakh: number;
+  loss_severity?: number;
+  loading_factor?: number;
   funding: FundingBreakdown;
   instalment_schedule: InstalmentItem[];
   assumptions_used: Record<string, any>;
@@ -600,7 +623,7 @@ export async function fetchAdvisory(district: string, crop: string, season?: str
   return res.json();
 }
 
-export async function fetchPortfolioRisk(season: string = 'Kharif', state: string = 'Maharashtra'): Promise<PortfolioRiskResponse> {
+export async function fetchPortfolioRisk(season: string, state: string): Promise<PortfolioRiskResponse> {
   const res = await fetch(`${API_BASE}/portfolio/risk?season=${encodeURIComponent(season)}&state=${encodeURIComponent(state)}`);
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: { message: 'Failed to fetch portfolio risk' } }));
@@ -875,6 +898,142 @@ export async function postAssistant(payload: AssistantRequest): Promise<Assistan
   }
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: { message: `HTTP ${res.status}` } }));
+    throw new Error(err.error?.message || err.detail || `HTTP ${res.status}`);
+  }
+  return res.json();
+}
+
+export interface SeasonWindowMeta {
+  start_month: number;
+  start_day: number;
+  end_month: number;
+  end_day: number;
+  label: string;
+}
+
+export interface SowingWindowLimitsMeta {
+  max_days_ahead: number;
+  backtest_mode: boolean;
+  max_oni_staleness_months: number;
+  max_oni_cache_staleness_months: number;
+}
+
+export interface MinMaxRangeMeta {
+  min: number;
+  max: number;
+  default?: number | null;
+}
+
+export interface AssumptionsMeta {
+  loss_severity_pct: number;
+  loading_pct: number;
+  parameter_uncertainty_band_pct: number;
+  farmer_cap_enabled: boolean;
+  farmer_cap_per_acre_inr: number;
+  farmer_min_share_percent: number;
+  funding_gov_default_pct: number;
+  funding_private_default_pct: number;
+  instalment_rate_default_pct: number;
+  instalment_rate_cap_pct: number;
+  instalment_n_default: number;
+  naive_baseline_loss_ratio_pct: number;
+  vulnerability_window_days: string;
+  dgp_version: string;
+  dgp_shape_rho: number;
+  dgp_scale_lambda: number;
+}
+
+export interface RiskTierMeta {
+  tier: number;
+  code: string;
+  label: string;
+  short_label: string;
+  min_multiplier?: number | null;
+  max_multiplier?: number | null;
+  legacy_prob_cutoff_pct?: number | null;
+  description: string;
+}
+
+export interface FinancingRateOptionMeta {
+  rate_pct: number;
+  label: string;
+}
+
+export interface ValidationLimitsMeta {
+  area_acres: MinMaxRangeMeta;
+  sum_insured_per_acre_inr: MinMaxRangeMeta;
+  instalments: MinMaxRangeMeta;
+  interest_rate_pct: MinMaxRangeMeta;
+  custom_scheme_share_pct: MinMaxRangeMeta;
+  custom_scheme_name_len: MinMaxRangeMeta;
+  age: MinMaxRangeMeta;
+  password_len: MinMaxRangeMeta;
+  full_name_len: MinMaxRangeMeta;
+  land_ref_max_len: number;
+  no_land_record_value: string;
+  consent_version: string;
+  languages: string[];
+  genders: string[];
+  what_if_portfolio_size: MinMaxRangeMeta;
+  what_if_sum_insured_inr: MinMaxRangeMeta;
+  assistant_max_chars: number;
+}
+
+export interface ClimateBannerMeta {
+  latest_observed_oni: number;
+  latest_observed_oni_period: string;
+  latest_observed_oni_status: string;
+  current_enso_phase: string;
+  default_season_label: string;
+  enso_el_nino_threshold: number;
+  enso_la_nina_threshold: number;
+  oni_source_label: string;
+}
+
+export interface ScenarioOptionMeta {
+  key: string;
+  name: string;
+  label: string;
+  lagged_oni: number;
+  antecedent_rf_dev_pct: number;
+  description: string;
+}
+
+export interface MetaResponse {
+  data_source: string;
+  model_version: string;
+  pilot_state: string;
+  districts: string[];
+  seasons: string[];
+  crops: string[];
+  crops_by_season: Record<string, string[]>;
+  crop_maturity_days: Record<string, number>;
+  season_windows: Record<string, SeasonWindowMeta>;
+  off_season_window_label: string;
+  sowing_window_limits: SowingWindowLimitsMeta;
+  quote_validity_days: number;
+  model_family: string;
+  training_period_label: string;
+  temporal_holdout_train_label: string;
+  temporal_holdout_test_label: string;
+  spatial_holdout_train_districts: number;
+  spatial_holdout_test_districts: number;
+  assumptions: AssumptionsMeta;
+  risk_tiers: RiskTierMeta[];
+  validation: ValidationLimitsMeta;
+  climate_banner: ClimateBannerMeta;
+  scenarios: ScenarioOptionMeta[];
+  financing_term_options: number[];
+  financing_rate_options: FinancingRateOptionMeta[];
+  statuses: string[];
+  helplines: Record<string, string>;
+  demo_account_label: string;
+}
+
+export async function fetchMeta(): Promise<MetaResponse> {
+  const res = await fetch(`${API_BASE}/meta`);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: { message: 'Failed to load platform metadata' } }));
     throw new Error(err.error?.message || err.detail || `HTTP ${res.status}`);
   }
   return res.json();

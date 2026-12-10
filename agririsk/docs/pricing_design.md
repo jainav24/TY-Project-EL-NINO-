@@ -443,11 +443,11 @@ Every numeric figure appearing in this design specification is categorized below
 
 The AgriRisk AI platform routes:
 - `/quote` (or `/apply`): Apply & Quote Underwriting Module (5-Step Flow)
-  - **Step 1:** Holding Details (District, Crop, Sowing Date, Cultivated Area, Scale of Finance Sum Insured)
-  - **Step 2:** Risk & Premium (Survival Curve, Relative Climate Hazard Multiplier Tier, Actuarial Premium)
-  - **Step 3:** Choose Schemes (Official Rule-Based & Proposed Co-Financing Scheme Catalog)
-  - **Step 4:** Funding & Instalments (Funding Split, Capped Farmer Balance, Monthly Instalment Amortisation)
-  - **Step 5:** Applicant & Issue (Applicant Identity, Demo Consent, Issue Policy, Public Policy Identifier)
+  - **Step 1:** Personal Details (Applicant Registration/Sign-In, Demographic Profile, Land Reference, Consent)
+  - **Step 2:** Holding Details (District, Crop, Sowing Date, Cultivated Area, Scale of Finance Sum Insured)
+  - **Step 3:** Risk & Premium (Survival Curve, Relative Climate Hazard Multiplier Tier, Actuarial Premium)
+  - **Step 4:** Choose Schemes (Official Rule-Based, Linked Programmes, & Custom Co-Financing Catalog)
+  - **Step 5:** Funding & Instalments (Funding Split, Monthly Instalment Amortisation, Issue Policy, Public Policy Identifier)
 - `/policies`: Area-Yield Policy Register Ledger (Insurer / Underwriter view with email masking)
 - `/analysis`: Data Analysis & Scenario Lab (Portfolio Overview + Climate Stress-Testing)
 - `/advisory`: Public Farmer Early-Warning Advisory (No login required)

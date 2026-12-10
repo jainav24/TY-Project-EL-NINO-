@@ -5,22 +5,18 @@ import { AppShell } from '../components/AppShell';
 import { SectionHeading } from '../components/SectionHeading';
 import { StatFigure } from '../components/StatFigure';
 import { DataTag } from '../components/DataTag';
+import { ErrorState } from '../components/ErrorState';
+import { useMeta } from '../context/MetaContext';
 import { fetchAdvisory } from '../lib/api';
 import type { FarmerAdvisoryResponse } from '../lib/api';
 import { formatPercent } from '../lib/formatters';
 
-const DISTRICTS = [
-  'Akola', 'Amravati', 'Buldhana', 'Washim', 'Yavatmal', 'Wardha',
-  'Nagpur', 'Chandrapur', 'Nanded', 'Parbhani', 'Beed', 'Jalna'
-];
-
-const CROPS = ['Soybean', 'Cotton', 'Pigeon Pea', 'Jowar', 'Rice', 'Gram', 'Wheat'];
-
 export const FarmerAdvisory: React.FC = () => {
+  const meta = useMeta();
   const { district: routeDistrict, crop: routeCrop } = useParams<{ district?: string; crop?: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialDistrict = routeDistrict || searchParams.get('district') || 'Akola';
-  const initialCrop = routeCrop || searchParams.get('crop') || 'Soybean';
+  const initialDistrict = routeDistrict || searchParams.get('district') || meta.districts[0];
+  const initialCrop = routeCrop || searchParams.get('crop') || meta.crops[0];
 
   const [selectedDistrict, setSelectedDistrict] = useState(initialDistrict);
   const [selectedCrop, setSelectedCrop] = useState(initialCrop);
@@ -52,11 +48,9 @@ export const FarmerAdvisory: React.FC = () => {
 
   return (
     <AppShell
-      season="Kharif 2026"
-      ensoPhase="El Niño"
-      oniAnomaly={2.46}
-      oniPeriod="MAM 2026"
-      oniStatus="observed"
+      ensoPhase={advisory?.current_enso_phase}
+      oniAnomaly={advisory?.current_oni_anomaly}
+      modelVersion={advisory?.model_version}
     >
       <div className="space-y-6">
         {/* Banner: Public Access & Notice */}
@@ -84,7 +78,7 @@ export const FarmerAdvisory: React.FC = () => {
               onChange={(e) => handleDistrictChange(e.target.value)}
               className="bg-[var(--bg-subtle)] border border-[var(--border-ledger)] px-3 py-1.5 text-[13px]"
             >
-              {DISTRICTS.map((d) => (
+              {meta.districts.map((d) => (
                 <option key={d} value={d}>{d}</option>
               ))}
             </select>
@@ -100,7 +94,7 @@ export const FarmerAdvisory: React.FC = () => {
               onChange={(e) => handleCropChange(e.target.value)}
               className="bg-[var(--bg-subtle)] border border-[var(--border-ledger)] px-3 py-1.5 text-[13px]"
             >
-              {CROPS.map((c) => (
+              {meta.crops.map((c) => (
                 <option key={c} value={c}>{c}</option>
               ))}
             </select>
@@ -122,9 +116,10 @@ export const FarmerAdvisory: React.FC = () => {
         )}
 
         {isError && (
-          <div className="bg-white p-10 border border-[var(--border-ledger)] text-center text-[var(--hazard-high)] text-[13px]">
-            Could not retrieve advisory. Please verify network or backend status.
-          </div>
+          <ErrorState
+            message="Could not retrieve advisory. Please verify network or backend status."
+            onRetry={() => window.location.reload()}
+          />
         )}
 
         {/* Advisory Card */}
@@ -168,8 +163,8 @@ export const FarmerAdvisory: React.FC = () => {
               />
               <StatFigure
                 label="Vulnerability Window"
-                value="Days 60–120"
-                subValue="Flowering stage"
+                value={advisory.critical_vulnerability_window_days}
+                subValue="Critical stage"
               />
             </div>
 

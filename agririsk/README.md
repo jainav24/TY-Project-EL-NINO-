@@ -35,7 +35,7 @@ flowchart TD
     subgraph DataSources["Data Provenance Layer"]
         ONI["NOAA CPC Oceanic Niño Index\n(Observed Monthly SST 1990-2023)"]
         IMD["IMD Gridded Rainfall Deviations\n(Observed June-Sept Antecedent Deficit)"]
-        DGP["Synthetic Claim DGP\n(Weibull Process α=1.6, λ=280d)"]
+        DGP["Synthetic Claim DGP\n(Weibull Process ρ=1.4, λ=0.00015)"]
     end
 
     subgraph SurvivalModel["Actuarial ML Engine (backend/ml/)"]
@@ -62,7 +62,7 @@ flowchart TD
     end
 
     subgraph FrontendModules["Field-Ledger UI Modules (frontend/src/pages/)"]
-        M1["Module 1: Apply & Quote (/apply)\n3-Step Application, Real Formulas, AI Chat"]
+        M1["Module 1: Apply & Quote (/apply)\n5-Step Application, Real Formulas, AI Chat"]
         M2["Module 2: Policy Register (/policies)\nDense Sortable Ledger, CSV Export, Drawer"]
         M3["Module 3: Portfolio Analysis (/analysis)\nReserve Stress Testing, 30d Windows, Empty State"]
         M4["Module 4: Farmer Advisory (/advisory)\nPublic Early Warning, Agronomic Guidance"]
@@ -88,7 +88,7 @@ AgriRisk AI is organized into four purpose-built interfaces styled with an edito
 
 | Module | Route | Target User | Key Capabilities |
 | :--- | :--- | :--- | :--- |
-| **Apply & Quote** | `/apply` | Farmer / Village Agent | 4-step decision flow: verified district/crop selection; transparent risk tiering and premium computation with 80% confidence bands; co-financing scheme selection; interactive multi-party funding breakdown with instalment schedule; integrated Gemini explanation assistant. |
+| **Apply & Quote** | `/apply` | Farmer / Village Agent | 5-step decision flow: personal details and consent; verified district/crop selection; transparent risk tiering and premium computation with 80% confidence bands; co-financing scheme selection; interactive multi-party funding breakdown with instalment schedule; integrated Help assistant. |
 | **Policy Register** | `/policies` | Insurer / State Admin | Dense tabular policy ledger with multi-column sorting (`aria-sort`), deep search/filtering, CSV export, slide-over detail drawer, and a batch "Simulate Season Outcomes" engine that transparently compares empirical stochastic draws against quoted actuarial expectations. |
 | **Portfolio Analysis & Scenario Lab** | `/analysis`, `/analysis/scenarios` | Underwriter / Actuary | Dynamic switching between Benchmark Cohort and Live Register; stress-testing reserves under Neutral ($\Delta\text{ONI} = 0.0$), Moderate ($\Delta\text{ONI} = +0.8$), and Strong ($\Delta\text{ONI} = +1.5$) El Niño regimes; 30-day temporal liquidity windows; shortfall quantification against naive 7.5% flat reserves. |
 | **Farmer Advisory** | `/advisory` | Smallholder Farmer (Public) | Free, no-login public early-warning portal; district-crop deep links; 30–60 day advance agronomic guidance (soil moisture preservation, protective irrigation scheduling, drought contingency varieties). |
@@ -210,7 +210,7 @@ In strict adherence to academic honesty and research ethics:
 | **Oceanic Niño Index (ONI)** | NOAA Climate Prediction Center (CPC) | **Real Observed Data** | Publicly accessible 3-month running mean ERSST.v5 SST anomalies in the Niño 3.4 region (1990–2023). In February 2026, NOAA transitioned operational monitoring to RONI (Relative ONI); AgriRisk AI utilizes the calibrated legacy ONI series labeled in UI as "ONI (legacy index, NOAA CPC)". |
 | **Antecedent Monsoon Rainfall** | India Meteorological Department (IMD) | **Real Observed Data** | Historical district-level rainfall departure series (% deviation from long-period average). |
 | **Irrigation & Crop Normal Yields** | Maharashtra Directorate of Agriculture / DES | **Real Secondary Statistics** | District net irrigated area proportions and notified sum-insured schedules. |
-| **Claim-Level Policies & Timings** | Parametric Weibull DGP ($\alpha=1.6, \lambda=280\text{d}$) | **Synthetic Simulation** | **PMFBY claim-level microdata is proprietary and confidential.** Simulated according to agronomic principles. |
+| **Claim-Level Policies & Timings** | Parametric Weibull DGP ($\rho=1.4, \lambda=0.00015$) | **Synthetic Simulation** | **PMFBY claim-level microdata is proprietary and confidential.** Simulated according to agronomic principles. |
 
 *All synthetic components are tagged with `data_source = "synthetic"` in API responses and clearly marked in the UI.*
 
@@ -272,7 +272,7 @@ pip install -r backend/requirements.txt
 # Run linting check (Ruff)
 ruff check backend
 
-# Run complete automated test suite (112 tests)
+# Run complete automated test suite
 pytest backend/tests -v
 ```
 

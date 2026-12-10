@@ -3,25 +3,22 @@ import { useQuery } from '@tanstack/react-query';
 import { AppShell } from '../components/AppShell';
 import { SectionHeading } from '../components/SectionHeading';
 import { DataTag } from '../components/DataTag';
+import { ErrorState } from '../components/ErrorState';
+import { useMeta } from '../context/MetaContext';
 import { fetchModelCard } from '../lib/api';
 import type { ModelCardResponse } from '../lib/api';
 
 export const ModelCardPage: React.FC = () => {
+  const meta = useMeta();
   const [activeTab, setActiveTab] = useState<'specs' | 'hazard_ratios' | 'validation' | 'rating'>('specs');
 
-  const { data: card, isLoading, isError } = useQuery<ModelCardResponse>({
+  const { data: card, isLoading, isError, refetch } = useQuery<ModelCardResponse>({
     queryKey: ['model_card'],
     queryFn: fetchModelCard,
   });
 
   return (
-    <AppShell
-      season="Kharif 2026"
-      ensoPhase="El Niño"
-      oniAnomaly={2.46}
-      oniPeriod="MAM 2026"
-      oniStatus="observed"
-    >
+    <AppShell modelVersion={card?.model_version}>
       <div className="space-y-6">
         <SectionHeading
           title="Actuarial Model Card &amp; Audit Specifications"
@@ -80,9 +77,7 @@ export const ModelCardPage: React.FC = () => {
         )}
 
         {isError && (
-          <div className="bg-white p-8 border border-[var(--border-ledger)] text-center text-[var(--hazard-high)] text-[13px]">
-            Failed to load model card from backend.
-          </div>
+          <ErrorState message="Failed to load model card from backend." onRetry={() => refetch()} />
         )}
 
         {card && !isLoading && (
@@ -163,22 +158,22 @@ export const ModelCardPage: React.FC = () => {
                 <h3 className="font-serif font-semibold text-[15px]">Concordance Index Across Out-of-Sample Splits</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="p-4 bg-[var(--bg-subtle)] border border-[var(--border-ledger)]">
-                    <h4 className="font-semibold mb-1">Temporal Holdout (2015–2023)</h4>
+                    <h4 className="font-semibold mb-1">Temporal Holdout ({meta.temporal_holdout_test_label})</h4>
                     <p className="text-[12px] text-[var(--ink-secondary)] mb-2">
-                      Train: 1990–2014 (incl. 1997 Super El Niño). Test: 2015–2023 (incl. 2015 Strong El Niño).
+                      Train: {meta.temporal_holdout_train_label}. Test: {meta.temporal_holdout_test_label}.
                     </p>
                     <span className="font-mono text-[18px] font-bold text-emerald-900">
-                      C-Index: {card.validation_metrics?.temporal_split?.test_concordance_index ?? '0.6425'}
+                      C-Index: {card.validation_metrics?.temporal_split?.test_concordance_index ?? 'N/A'}
                     </span>
                   </div>
 
                   <div className="p-4 bg-[var(--bg-subtle)] border border-[var(--border-ledger)]">
-                    <h4 className="font-semibold mb-1">Spatial Holdout (4 Districts)</h4>
+                    <h4 className="font-semibold mb-1">Spatial Holdout ({meta.spatial_holdout_test_districts} Districts)</h4>
                     <p className="text-[12px] text-[var(--ink-secondary)] mb-2">
-                      Train on 8 districts, hold out 4 rain-fed districts completely.
+                      Train on {meta.spatial_holdout_train_districts} districts, hold out {meta.spatial_holdout_test_districts} rain-fed districts completely.
                     </p>
                     <span className="font-mono text-[18px] font-bold text-emerald-900">
-                      C-Index: {card.validation_metrics?.spatial_split?.test_concordance_index ?? '0.5881'}
+                      C-Index: {card.validation_metrics?.spatial_split?.test_concordance_index ?? 'N/A'}
                     </span>
                   </div>
                 </div>
@@ -193,16 +188,16 @@ export const ModelCardPage: React.FC = () => {
                     <strong>Area-Level Unit:</strong> PMFBY area-yield basis (district &times; crop notified unit). Individual farmer yields are not rated.
                   </p>
                   <p>
-                    <strong>Funding Architecture:</strong> Proposed 65% Government / 30% CSR Sponsor / 5% Farmer (capped). Not standard PMFBY subsidy structure.
+                    <strong>Funding Architecture:</strong> Default model split: {meta.assumptions.funding_gov_default_pct}% Government / {meta.assumptions.funding_private_default_pct}% Private Sponsor / {100 - meta.assumptions.funding_gov_default_pct - meta.assumptions.funding_private_default_pct}% Farmer (configured in scheme catalog &amp; official rules).
                   </p>
                   <p>
-                    <strong>Design rule:</strong> Under AgriRisk AI's prediction-first charter, cover is never refused. High risk triggers elevated risk tier with mandatory agronomic advisory. Coverage is never declined.
+                    <strong>Design rule:</strong> Under AgriRisk AI&apos;s design rules, cover is never refused. High risk triggers elevated risk tier with mandatory agronomic advisory. Coverage is never declined.
                   </p>
                   <p>
-                    <strong>Climate Index:</strong> NOAA CPC legacy Oceanic Niño Index (ERSST.v5), labeled as "ONI (legacy index, NOAA CPC)". In February 2026, NOAA transitioned operational monitoring to RONI (Relative ONI); AgriRisk AI utilizes the calibrated legacy ONI series for consistency with historical models.
+                    <strong>Climate Index:</strong> {meta.climate_banner.oni_source_label}, labeled as &quot;ONI (legacy index, NOAA CPC)&quot;. In February 2026, NOAA transitioned operational monitoring to RONI (Relative ONI); AgriRisk AI utilizes the calibrated legacy ONI series for consistency with historical models.
                   </p>
                   <p>
-                    <strong>Premium Financing:</strong> Instalments are amortized at &le;10% p.a. annual cap — not insurance contract interest.
+                    <strong>Premium Financing:</strong> Instalments are amortized at &le;{card.rating_assumptions?.instalments?.rate_cap_annual_pct ?? meta.assumptions.instalment_rate_cap_pct}% p.a. annual cap — not insurance contract interest.
                   </p>
                 </div>
               </div>

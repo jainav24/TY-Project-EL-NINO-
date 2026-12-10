@@ -29,7 +29,7 @@ def test_portfolio_risk_endpoint():
     assert "district_rankings" in data
     assert len(data["district_rankings"]) == 12
     assert data["data_source"] == "synthetic"
-    assert data["model_version"] == "0.1.0"
+    assert data["model_version"] == "0.2.0"
 
     first_dist = data["district_rankings"][0]
     assert "hazard_multiplier" in first_dist

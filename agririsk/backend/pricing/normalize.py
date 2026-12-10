@@ -78,12 +78,20 @@ def normalize_district(district: Optional[str]) -> str:
 def normalize_crop_season(crop: Optional[str], season: Optional[str]) -> tuple[str, str]:
     """Jointly normalize crop and season, enforcing valid season for season-locked crops."""
     c = normalize_crop(crop)
-    s = normalize_season(season) if season else ("Rabi" if c in ("Gram", "Wheat") else "Kharif")
+    kharif_crops = {
+        cr for _, cr, seas in dgp_config.district_crop_season_tuples if seas == "Kharif"
+    }
+    rabi_crops = {
+        cr for _, cr, seas in dgp_config.district_crop_season_tuples if seas == "Rabi"
+    }
+    rabi_only = rabi_crops - kharif_crops
+    kharif_only = kharif_crops - rabi_crops
+    s = normalize_season(season) if season else ("Rabi" if c in rabi_only else "Kharif")
     # Gram and Wheat are Rabi only
-    if c in ("Gram", "Wheat") and s != "Rabi":
+    if c in rabi_only and s != "Rabi":
         raise ValueError(f"Crop '{c}' is only cultivated in 'Rabi' season, got '{s}'.")
     # Rice, Cotton, Pigeon Pea, Soybean are Kharif only in the calibrated geography
-    if c in ("Soybean", "Cotton", "Pigeon Pea", "Rice") and s != "Kharif":
+    if c in kharif_only and s != "Kharif":
         raise ValueError(
             f"Crop '{c}' is only cultivated in 'Kharif' season in pilot geography, got '{s}'."
         )

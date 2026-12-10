@@ -13,6 +13,7 @@ import pandas as pd
 from lifelines import CoxPHFitter, KaplanMeierFitter
 from lifelines.statistics import proportional_hazard_test
 
+from backend.data.dgp_config import dgp_config
 from backend.ml.feature_engineering import build_features
 from backend.ml.train import prepare_cox_training_dataframe
 
@@ -43,7 +44,7 @@ def evaluate_temporal_and_spatial_splits(
     c_index_temporal_test = float(cph_yr.score(test_yr, scoring_method="concordance_index"))
 
     # 2. Spatial Split (By District)
-    test_districts = ["Beed", "Nanded", "Parbhani", "Latur"]
+    test_districts = list(dgp_config.spatial_holdout_districts)
     train_mask_dist = ~feats["district"].isin(test_districts)
     test_mask_dist = feats["district"].isin(test_districts)
 

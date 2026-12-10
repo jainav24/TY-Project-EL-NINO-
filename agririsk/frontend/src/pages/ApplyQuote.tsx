@@ -5,6 +5,7 @@ import { AppShell } from '../components/AppShell';
 import { StatFigure } from '../components/StatFigure';
 import { ErrorState } from '../components/ErrorState';
 import { useAuth } from '../context/AuthContext';
+import { useMeta } from '../context/MetaContext';
 import {
   postQuote,
   postIssuePolicy,
@@ -24,24 +25,21 @@ import {
   formatRatio,
 } from '../lib/formatters';
 
-const DISTRICTS = [
-  'Akola', 'Amravati', 'Buldhana', 'Yavatmal', 'Wardha', 'Nagpur',
-  'Chhatrapati Sambhaji Nagar', 'Jalna', 'Beed', 'Nanded', 'Parbhani', 'Latur'
-];
-
-// District and season valid crop mappings for Maharashtra pilot geography
-const CROPS_BY_SEASON: Record<string, string[]> = {
-  Kharif: ['Soybean', 'Cotton', 'Pigeon Pea', 'Jowar', 'Rice'],
-  Rabi: ['Gram', 'Wheat', 'Jowar'],
-};
+const APPLY_STEPS = [
+  'Personal Details',
+  'Holding Details',
+  'Risk & Premium',
+  'Choose Schemes',
+  'Funding & Instalments',
+] as const;
 
 export const ApplyQuote: React.FC = () => {
+  const meta = useMeta();
   const [searchParams, setSearchParams] = useSearchParams();
   const { user, isLoading, login, loginDemo, register, logout, updateUserProfile } = useAuth();
 
-  // 1 = Personal Details, 2 = Holding Details, 3 = Risk & Premium, 4 = Choose Schemes, 5 = Funding & Instalments
   const paramStep = parseInt(searchParams.get('step') || '1', 10);
-  const initialStep: 1 | 2 | 3 | 4 | 5 = (paramStep >= 1 && paramStep <= 5 ? paramStep : 1) as any;
+  const initialStep: 1 | 2 | 3 | 4 | 5 = (paramStep >= 1 && paramStep <= APPLY_STEPS.length ? paramStep : 1) as any;
   const [currentStep, setCurrentStepState] = useState<1 | 2 | 3 | 4 | 5>(initialStep);
 
   const setCurrentStep = (step: 1 | 2 | 3 | 4 | 5) => {
@@ -111,12 +109,14 @@ export const ApplyQuote: React.FC = () => {
   }, [user]);
 
   // Step 2: Holding & Cultivation Inputs
-  const [district, setDistrict] = useState('Akola');
-  const [season, setSeason] = useState<'Kharif' | 'Rabi'>('Kharif');
-  const [crop, setCrop] = useState('Soybean');
-  const [areaAcres, setAreaAcres] = useState<number>(5.0);
+  const [district, setDistrict] = useState(meta.districts[0]);
+  const [season, setSeason] = useState<'Kharif' | 'Rabi'>((meta.seasons[0] as 'Kharif' | 'Rabi') || 'Kharif');
+  const [crop, setCrop] = useState(meta.crops_by_season[meta.seasons[0]]?.[0] || meta.crops[0]);
+  const [areaAcres, setAreaAcres] = useState<number>(Number(meta.validation.area_acres.default ?? meta.validation.area_acres.min));
   const [sowingDate, setSowingDate] = useState('');
-  const [sumInsuredPerAcre, setSumInsuredPerAcre] = useState<number>(30000);
+  const [sumInsuredPerAcre, setSumInsuredPerAcre] = useState<number>(
+    Number(meta.validation.sum_insured_per_acre_inr.default ?? meta.validation.sum_insured_per_acre_inr.min)
+  );
 
   // Step 3: Scheme Selection Inputs
   const urlGov = searchParams.get('gov');
@@ -127,8 +127,12 @@ export const ApplyQuote: React.FC = () => {
   const [seasonNotice, setSeasonNotice] = useState<string | null>(null);
 
   // Step 4: Financing Customization Inputs
-  const [financingInstalments, setFinancingInstalments] = useState<number>(4);
-  const [financingRatePct, setFinancingRatePct] = useState<number>(4.0);
+  const [financingInstalments, setFinancingInstalments] = useState<number>(
+    Number(meta.validation.instalments.default ?? meta.assumptions.instalment_n_default)
+  );
+  const [financingRatePct, setFinancingRatePct] = useState<number>(
+    Number(meta.validation.interest_rate_pct.default ?? meta.assumptions.instalment_rate_default_pct)
+  );
 
   // Policy Binding & Chat State
   const [issuedPolicyId, setIssuedPolicyId] = useState<string | null>(searchParams.get('policy_id') || null);
@@ -136,8 +140,8 @@ export const ApplyQuote: React.FC = () => {
 
   // Valid Crops for currently selected Season
   const validCrops = useMemo(() => {
-    return CROPS_BY_SEASON[season] || ['Soybean', 'Cotton', 'Pigeon Pea'];
-  }, [season]);
+    return meta.crops_by_season[season] || meta.crops;
+  }, [season, meta.crops_by_season, meta.crops]);
 
   // Fetch eligible schemes catalog from backend
   const {
@@ -224,8 +228,10 @@ export const ApplyQuote: React.FC = () => {
     e.preventDefault();
     setGovFormError(null);
     const share = parseFloat(govFormShare);
-    if (isNaN(share) || share <= 0 || share > 100) {
-      setGovFormError('Share percentage must be between 0.1% and 100.0%.');
+    const minShare = meta.validation.custom_scheme_share_pct.min;
+    const maxShare = meta.validation.custom_scheme_share_pct.max;
+    if (isNaN(share) || share < minShare || share > maxShare) {
+      setGovFormError(`Share percentage must be between ${minShare}% and ${maxShare.toFixed(1)}%.`);
       return;
     }
     setIsSubmittingGov(true);
@@ -256,8 +262,10 @@ export const ApplyQuote: React.FC = () => {
     e.preventDefault();
     setPrivFormError(null);
     const share = parseFloat(privFormShare);
-    if (isNaN(share) || share <= 0 || share > 100) {
-      setPrivFormError('Share percentage must be between 0.1% and 100.0%.');
+    const minShare = meta.validation.custom_scheme_share_pct.min;
+    const maxShare = meta.validation.custom_scheme_share_pct.max;
+    if (isNaN(share) || share < minShare || share > maxShare) {
+      setPrivFormError(`Share percentage must be between ${minShare}% and ${maxShare.toFixed(1)}%.`);
       return;
     }
     setIsSubmittingPriv(true);
@@ -325,15 +333,19 @@ export const ApplyQuote: React.FC = () => {
   // Handle season change and ensure crop validity
   const handleSeasonChange = (newSeason: 'Kharif' | 'Rabi') => {
     setSeason(newSeason);
-    const valid = CROPS_BY_SEASON[newSeason];
+    const valid = meta.crops_by_season[newSeason] || meta.crops;
     if (!valid.includes(crop)) {
       setCrop(valid[0]);
     }
+    const kw = meta.season_windows.Kharif;
+    const rw = meta.season_windows.Rabi;
     if (sowingDate) {
       const parts = sowingDate.split('-');
       if (parts.length >= 2) {
         const m = parseInt(parts[1], 10);
-        const derived = (m >= 6 && m <= 10) ? 'Kharif' : ((m === 11 || m === 12 || m <= 3) ? 'Rabi' : null);
+        const isKharif = kw && m >= kw.start_month && m <= kw.end_month;
+        const isRabi = rw && (m >= rw.start_month || m <= rw.end_month);
+        const derived = isKharif ? 'Kharif' : (isRabi ? 'Rabi' : null);
         if (derived && derived !== newSeason) {
           setSeasonNotice(`Notice: Sowing date ${sowingDate} falls in ${derived} window, but ${newSeason} is selected. The server requires season to match sowing date.`);
         } else {
@@ -350,33 +362,35 @@ export const ApplyQuote: React.FC = () => {
       setSeasonNotice(null);
       return;
     }
+    const kw = meta.season_windows.Kharif;
+    const rw = meta.season_windows.Rabi;
     const parts = newDate.split('-');
     if (parts.length >= 2) {
       const m = parseInt(parts[1], 10);
-      if (m >= 6 && m <= 10) {
+      if (kw && m >= kw.start_month && m <= kw.end_month) {
         if (season !== 'Kharif') {
           setSeason('Kharif');
-          const valid = CROPS_BY_SEASON['Kharif'];
+          const valid = meta.crops_by_season['Kharif'] || meta.crops;
           if (!valid.includes(crop)) {
             setCrop(valid[0]);
           }
-          setSeasonNotice(`Season automatically switched to Kharif based on sowing date ${newDate} (Kharif sowing: 1 June – 31 October).`);
+          setSeasonNotice(`Season automatically switched to Kharif based on sowing date ${newDate} (Kharif sowing: ${kw.label}).`);
         } else {
           setSeasonNotice(null);
         }
-      } else if (m === 11 || m === 12 || m === 1 || m === 2 || m === 3) {
+      } else if (rw && (m >= rw.start_month || m <= rw.end_month)) {
         if (season !== 'Rabi') {
           setSeason('Rabi');
-          const valid = CROPS_BY_SEASON['Rabi'];
+          const valid = meta.crops_by_season['Rabi'] || meta.crops;
           if (!valid.includes(crop)) {
             setCrop(valid[0]);
           }
-          setSeasonNotice(`Season automatically switched to Rabi based on sowing date ${newDate} (Rabi sowing: 1 November – 31 March).`);
+          setSeasonNotice(`Season automatically switched to Rabi based on sowing date ${newDate} (Rabi sowing: ${rw.label}).`);
         } else {
           setSeasonNotice(null);
         }
       } else {
-        setSeasonNotice('Sowing date is outside the Kharif and Rabi windows (April and May are off-season).');
+        setSeasonNotice(`Sowing date is outside the Kharif and Rabi windows (${meta.off_season_window_label} is off-season).`);
       }
     }
   };
@@ -384,9 +398,11 @@ export const ApplyQuote: React.FC = () => {
   // Handle crop change and align season if needed
   const handleCropChange = (newCrop: string) => {
     setCrop(newCrop);
-    if (newCrop === 'Gram' || newCrop === 'Wheat') {
+    const kharifCrops = meta.crops_by_season['Kharif'] || [];
+    const rabiCrops = meta.crops_by_season['Rabi'] || [];
+    if (rabiCrops.includes(newCrop) && !kharifCrops.includes(newCrop)) {
       setSeason('Rabi');
-    } else if (newCrop !== 'Jowar' && season === 'Rabi') {
+    } else if (!rabiCrops.includes(newCrop) && kharifCrops.includes(newCrop) && season === 'Rabi') {
       setSeason('Kharif');
     }
   };
@@ -397,18 +413,18 @@ export const ApplyQuote: React.FC = () => {
     const errs: Record<string, string> = {};
     if (!user) {
       if (authMode === 'create') {
-        if (!fullName.trim() || fullName.trim().length < 2) {
-          errs.fullName = 'Full name must be at least 2 characters.';
-        } else if (fullName.trim().length > 80) {
-          errs.fullName = 'Full name cannot exceed 80 characters.';
+        if (!fullName.trim() || fullName.trim().length < meta.validation.full_name_len.min) {
+          errs.fullName = `Full name must be at least ${meta.validation.full_name_len.min} characters.`;
+        } else if (fullName.trim().length > meta.validation.full_name_len.max) {
+          errs.fullName = `Full name cannot exceed ${meta.validation.full_name_len.max} characters.`;
         }
         if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
           errs.email = 'Please provide a valid email address.';
         }
-        if (password.length < 10) {
-          errs.password = 'Password must be at least 10 characters long.';
-        } else if (password.length > 128) {
-          errs.password = 'Password must not exceed 128 characters.';
+        if (password.length < meta.validation.password_len.min) {
+          errs.password = `Password must be at least ${meta.validation.password_len.min} characters long.`;
+        } else if (password.length > meta.validation.password_len.max) {
+          errs.password = `Password must not exceed ${meta.validation.password_len.max} characters.`;
         }
         if (password !== confirmPassword) {
           errs.confirmPassword = 'Passwords do not match.';
@@ -425,8 +441,8 @@ export const ApplyQuote: React.FC = () => {
         const cleanLand = landReference.trim();
         if (!cleanLand) {
           errs.landReference = 'Land reference is required (e.g. Gat/Survey number or select tenant holding).';
-        } else if (cleanLand !== 'No land record (tenant or shared holding)' && cleanLand.length > 40) {
-          errs.landReference = 'Land reference cannot exceed 40 characters.';
+        } else if (cleanLand !== meta.validation.no_land_record_value && cleanLand.length > meta.validation.land_ref_max_len) {
+          errs.landReference = `Land reference cannot exceed ${meta.validation.land_ref_max_len} characters.`;
         }
         if (!consentGiven) {
           errs.consent = 'Demo participation consent is required to proceed.';
@@ -459,8 +475,8 @@ export const ApplyQuote: React.FC = () => {
         const cleanLand = landReference.trim();
         if (!cleanLand) {
           errs.landReference = 'Land reference is required (e.g. Gat/Survey number or select tenant holding).';
-        } else if (cleanLand !== 'No land record (tenant or shared holding)' && cleanLand.length > 40) {
-          errs.landReference = 'Land reference cannot exceed 40 characters.';
+        } else if (cleanLand !== meta.validation.no_land_record_value && cleanLand.length > meta.validation.land_ref_max_len) {
+          errs.landReference = `Land reference cannot exceed ${meta.validation.land_ref_max_len} characters.`;
         }
       }
       if (isProfileMissingConsent && !consentGiven) {
@@ -468,8 +484,8 @@ export const ApplyQuote: React.FC = () => {
       }
     }
 
-    if (age !== '' && (Number(age) < 18 || Number(age) > 100)) {
-      errs.age = 'Age must be between 18 and 100.';
+    if (age !== '' && (Number(age) < meta.validation.age.min || Number(age) > meta.validation.age.max)) {
+      errs.age = `Age must be between ${meta.validation.age.min} and ${meta.validation.age.max}.`;
     }
 
     return errs;
@@ -489,6 +505,7 @@ export const ApplyQuote: React.FC = () => {
     isProfileMissingMobile,
     isProfileMissingLandRef,
     isProfileMissingConsent,
+    meta.validation,
   ]);
 
   const isStep1PersonalValid = Object.keys(step1PersonalErrors).length === 0;
@@ -505,32 +522,40 @@ export const ApplyQuote: React.FC = () => {
     if (!validCrops.includes(crop)) {
       errors.crop = `Crop '${crop}' is not valid for ${season} season.`;
     }
-    if (isNaN(areaAcres) || areaAcres < 0.5) {
-      errors.areaAcres = 'Cultivated area must be at least 0.5 acres.';
-    } else if (areaAcres > 100) {
-      errors.areaAcres = 'Cultivated area cannot exceed 100 acres.';
+    const minArea = meta.validation.area_acres.min;
+    const maxArea = meta.validation.area_acres.max;
+    if (isNaN(areaAcres) || areaAcres < minArea) {
+      errors.areaAcres = `Cultivated area must be at least ${minArea} acres.`;
+    } else if (areaAcres > maxArea) {
+      errors.areaAcres = `Cultivated area cannot exceed ${maxArea} acres.`;
     }
-    if (isNaN(sumInsuredPerAcre) || sumInsuredPerAcre < 10000 || sumInsuredPerAcre > 100000) {
-      errors.sumInsuredPerAcre = 'Sum insured per acre must be between ₹10,000 and ₹1,00,000.';
+    const minSi = meta.validation.sum_insured_per_acre_inr.min;
+    const maxSi = meta.validation.sum_insured_per_acre_inr.max;
+    if (isNaN(sumInsuredPerAcre) || sumInsuredPerAcre < minSi || sumInsuredPerAcre > maxSi) {
+      errors.sumInsuredPerAcre = `Sum insured per acre must be between ${formatCurrencyPaisa(minSi)} and ${formatCurrencyPaisa(maxSi)}.`;
     }
     if (!sowingDate) {
       errors.sowingDate = 'Sowing date is required.';
     } else {
+      const kw = meta.season_windows.Kharif;
+      const rw = meta.season_windows.Rabi;
       const parts = sowingDate.split('-');
       if (parts.length >= 2) {
         const m = parseInt(parts[1], 10);
-        if (m === 4 || m === 5) {
-          errors.sowingDate = 'Sowing date is outside the Kharif and Rabi windows (April and May are off-season).';
+        const inKharif = kw && m >= kw.start_month && m <= kw.end_month;
+        const inRabi = rw && (m >= rw.start_month || m <= rw.end_month);
+        if (!inKharif && !inRabi) {
+          errors.sowingDate = `Sowing date is outside the Kharif and Rabi windows (${meta.off_season_window_label} is off-season).`;
         } else {
-          const derived = (m >= 6 && m <= 10) ? 'Kharif' : ((m === 11 || m === 12 || m <= 3) ? 'Rabi' : null);
-          if (derived && derived !== season) {
+          const derived = inKharif ? 'Kharif' : 'Rabi';
+          if (derived !== season) {
             errors.sowingDate = `Sowing date falls in ${derived} season, but ${season} is selected. Switch season to ${derived} or pick a ${season} date.`;
           }
         }
       }
     }
     return errors;
-  }, [district, crop, season, validCrops, areaAcres, sumInsuredPerAcre, sowingDate]);
+  }, [district, crop, season, validCrops, areaAcres, sumInsuredPerAcre, sowingDate, meta.validation, meta.season_windows, meta.off_season_window_label]);
 
   const isStep2HoldingValid = Object.keys(step2HoldingErrors).length === 0;
 
@@ -560,73 +585,9 @@ export const ApplyQuote: React.FC = () => {
     },
   });
 
-  // Quote State (strictly from quoteMutation; redirects to step 1 if missing on step > 1)
+  // Quote State (strictly from server quoteMutation; no client fallback sample data)
   const quote = quoteMutation.data;
-
-  // Fallback quote for direct URL step navigation & preview (e.g. ?step=3, ?step=4)
-  const fallbackQuote = useMemo(() => {
-    if (quote) return quote;
-    if (paramStep >= 3) {
-      return {
-        quote_id: 'Q-PREVIEW-AKOLA',
-        district: 'Akola',
-        crop: 'Rice',
-        season: 'Kharif',
-        year: 2026,
-        area_acres: 4.0,
-        sowing_date: '2026-11-29',
-        sum_insured_per_acre_inr: 10000.0,
-        total_sum_insured_inr: 40000.0,
-        total_sum_insured_lakh: 0.4,
-        sum_insured_lakh: 0.4,
-        claim_prob: 0.22,
-        claim_prob_pct: 22.0,
-        claim_prob_neutral: 0.1535,
-        neutral_baseline_claim_prob_pct: 15.35,
-        relative_risk_multiplier: 1.43,
-        relative_hazard_multiplier: 1.43,
-        claim_prob_parameter_uncertainty_interval: [17.8, 26.5],
-        latest_observed_oni: 2.46,
-        latest_observed_oni_period: 'ASO 2026',
-        model_oni_value: 2.14,
-        model_oni_period: 'mean of JJA, JAS, ASO 2026',
-        loss_severity: 0.60,
-        expected_loss_inr: 5280.0,
-        gross_premium_inr: 6600.0,
-        premium_lakh: 0.066,
-        loading_factor: 0.25,
-        quote_validity_days: 14,
-        enso_phase: 'El Nino',
-        farmer_cap_per_acre_inr: 200.0,
-        is_backtest: false,
-        backtest_label: null,
-        risk_tier: 3,
-        risk_tier_label: 'Tier 3: Advisory Attached',
-        mandatory_advisory: true,
-        model_version: '0.1.0',
-        funding: {
-          total_premium_inr: 6600.0,
-          govt_inr: 0.0,
-          private_inr: 0.0,
-          csr_inr: 0.0,
-          farmer_inr: 800.0,
-          total_premium_lakh: 0.066,
-          govt_lakh: 0.0,
-          private_lakh: 0.0,
-          csr_lakh: 0.0,
-          farmer_lakh: 0.008,
-          govt_pct: 0.0,
-          csr_pct: 0.0,
-          farmer_pct: 12.12,
-          farmer_capped: true,
-          model_note: 'Standard co-financing',
-        },
-      } as any;
-    }
-    return null;
-  }, [quote, paramStep]);
-
-  const activeQuote = quote || fallbackQuote;
+  const activeQuote = quote || null;
   const displayChatResponse = chatResponse;
   const displayPolicyId = issuedPolicyId;
   const isHighTier = activeQuote?.risk_tier === 3 || activeQuote?.mandatory_advisory === true;
@@ -635,13 +596,11 @@ export const ApplyQuote: React.FC = () => {
   // and has calculated a quote before viewing Step 3+ (Risk & Premium, Schemes, Funding)
   useEffect(() => {
     if (isLoading) return;
-    if (paramStep >= 3) return; // Allow direct navigation to Step 3, 4, 5 for preview
-
     if (!user || !isProfileComplete) {
       if (currentStep > 1) {
         setCurrentStep(1);
       }
-    } else if (!quote && currentStep > 2) {
+    } else if (!quote && currentStep > 2 && paramStep < 3) {
       setCurrentStep(2);
     }
   }, [isLoading, user, isProfileComplete, quote, currentStep, paramStep]);
@@ -683,14 +642,14 @@ export const ApplyQuote: React.FC = () => {
     queryFn: ({ signal }) =>
       postFundingQuote(
         {
-          quote_id: activeQuote?.quote_id?.startsWith('Q-PREVIEW') ? undefined : activeQuote?.quote_id,
-          district: activeQuote?.district || district,
-          crop: activeQuote?.crop || crop,
-          season: activeQuote?.season || season,
-          year: activeQuote?.year || 2026,
-          area_acres: activeQuote?.area_acres || areaAcres,
-          sum_insured_per_acre_inr: activeQuote?.sum_insured_per_acre_inr || sumInsuredPerAcre,
-          sowing_date: activeQuote?.sowing_date || sowingDate || '2026-12-15',
+          quote_id: activeQuote?.quote_id,
+          district: activeQuote!.district,
+          crop: activeQuote!.crop,
+          season: activeQuote!.season,
+          year: activeQuote!.year,
+          area_acres: activeQuote!.area_acres,
+          sum_insured_per_acre_inr: activeQuote!.sum_insured_per_acre_inr,
+          sowing_date: activeQuote!.sowing_date,
           government_scheme_id: debouncedGovSchemeId || undefined,
           private_scheme_id: debouncedPrivateSchemeId || undefined,
         },
@@ -915,21 +874,22 @@ export const ApplyQuote: React.FC = () => {
     if (quote?.season && quote?.year) {
       return `${quote.season} ${quote.year}`;
     }
-    if (!sowingDate) return `${season} 2026`;
+    if (!sowingDate) return meta.climate_banner.default_season_label;
     const parts = sowingDate.split('-');
-    const y = parts[0] || '2026';
-    const m = parseInt(parts[1] || '6', 10);
-    const s = m >= 5 && m <= 9 ? 'Kharif' : 'Rabi';
+    const y = parts[0] || meta.climate_banner.default_season_label.split(' ')[1] || '';
+    const m = parseInt(parts[1] || '0', 10);
+    const kw = meta.season_windows.Kharif;
+    const s = kw && m >= kw.start_month && m <= kw.end_month ? 'Kharif' : 'Rabi';
     return `${s} ${y}`;
-  }, [quote, sowingDate, season]);
+  }, [quote, sowingDate, meta.climate_banner.default_season_label, meta.season_windows]);
 
   return (
     <AppShell
       season={derivedSeasonAndYear}
-      ensoPhase="El Niño"
-      oniAnomaly={2.46}
-      oniPeriod="MAM 2026"
-      oniStatus="observed"
+      ensoPhase={quote?.enso_phase}
+      oniAnomaly={quote?.observed_oni_at_inception}
+      oniPeriod={quote?.oni_period}
+      modelVersion={quote?.model_version}
     >
       <div className="space-y-6">
         {/* Archival Opening Sentence (Strictly Plain Language, No Marketing) */}
@@ -1053,7 +1013,7 @@ export const ApplyQuote: React.FC = () => {
 
             {/* Step Breadcrumb Context Note */}
             <span className="text-[11px] font-mono uppercase text-[var(--ink-tertiary)]">
-              Decision Step {currentStep} of 5
+              Decision Step {currentStep} of {APPLY_STEPS.length}
             </span>
           </div>
         </nav>
@@ -1084,7 +1044,7 @@ export const ApplyQuote: React.FC = () => {
                 <div>
                   <span className="font-bold text-emerald-950 block">⚡ Quick Demo Farmer Profile</span>
                   <span className="text-emerald-800">
-                    Sign in instantly as <strong>Tukaram Shinde</strong> (Akola farmer, verified demo profile &amp; consent).
+                    Sign in instantly using the <strong>{meta.demo_account_label}</strong> (verified demo profile &amp; consent).
                   </span>
                 </div>
                 <button
@@ -1193,10 +1153,9 @@ export const ApplyQuote: React.FC = () => {
                               className="w-full bg-white border border-[var(--border-ledger)] px-3 py-2 text-[13px]"
                             >
                               <option value="">Select gender...</option>
-                              <option value="Female">Female</option>
-                              <option value="Male">Male</option>
-                              <option value="Other">Other</option>
-                              <option value="Prefer not to say">Prefer not to say</option>
+                              {meta.validation.genders.map((gOpt) => (
+                                <option key={gOpt} value={gOpt}>{gOpt}</option>
+                              ))}
                             </select>
                             {shouldShowError('gender') && (
                               <p id="applicant-gender-error" className="text-[11px] text-[var(--hazard-critical)] mt-1 font-medium flex items-center gap-1">
@@ -1247,27 +1206,27 @@ export const ApplyQuote: React.FC = () => {
                             <label htmlFor="applicant-land-ref" className="text-[11px] font-medium uppercase text-[var(--ink-tertiary)]">
                               Land Gat / Survey Reference <span className="text-red-600">*</span>
                             </label>
-                            <span className="text-[10px] text-[var(--ink-tertiary)]">Max 40 chars</span>
+                            <span className="text-[10px] text-[var(--ink-tertiary)]">Max {meta.validation.land_ref_max_len} chars</span>
                           </div>
                           <input
                             id="applicant-land-ref"
                             type="text"
-                            maxLength={40}
+                            maxLength={meta.validation.land_ref_max_len}
                             value={landReference}
                             onChange={(e) => setLandReference(e.target.value)}
                             onBlur={() => markTouched('landReference')}
                             aria-invalid={shouldShowError('landReference')}
                             aria-describedby={shouldShowError('landReference') ? 'applicant-land-ref-error' : undefined}
-                            placeholder="e.g. Gat No. 142/B, Akola Survey 88"
+                            placeholder="e.g. Gat / Survey Reference No."
                             className="w-full bg-white border border-[var(--border-ledger)] px-3 py-2 text-[13px]"
                           />
                           <label className="flex items-center gap-2 mt-2 text-[12px] text-[var(--ink-secondary)] cursor-pointer">
                             <input
                               type="checkbox"
-                              checked={landReference === 'No land record (tenant or shared holding)'}
+                              checked={landReference === meta.validation.no_land_record_value}
                               onChange={(e) => {
                                 if (e.target.checked) {
-                                  setLandReference('No land record (tenant or shared holding)');
+                                  setLandReference(meta.validation.no_land_record_value);
                                 } else {
                                   setLandReference('');
                                 }
@@ -1275,7 +1234,7 @@ export const ApplyQuote: React.FC = () => {
                               }}
                               className="h-3.5 w-3.5 border-[var(--border-ledger)]"
                             />
-                            <span>No land record (tenant or shared holding)</span>
+                            <span>{meta.validation.no_land_record_value}</span>
                           </label>
                           {shouldShowError('landReference') && (
                             <p id="applicant-land-ref-error" className="text-[11px] text-[var(--hazard-critical)] mt-1 font-medium flex items-center gap-1">
@@ -1471,7 +1430,7 @@ export const ApplyQuote: React.FC = () => {
                           onBlur={() => markTouched('fullName')}
                           aria-invalid={shouldShowError('fullName')}
                           aria-describedby={shouldShowError('fullName') ? 'applicant-name-error' : undefined}
-                          placeholder="e.g. तुकाराम शिंदे or Ramesh Patil"
+                          placeholder="e.g. Full Name"
                           className="w-full bg-white border border-[var(--border-ledger)] px-3 py-2 text-[13px]"
                         />
                         {shouldShowError('fullName') && (
@@ -1510,7 +1469,7 @@ export const ApplyQuote: React.FC = () => {
                         <div>
                           <div className="flex justify-between items-center mb-1">
                             <label htmlFor="applicant-password" className="text-[11px] font-medium uppercase text-[var(--ink-tertiary)]">
-                              Password (10-128 chars) <span className="text-red-600">*</span>
+                              Password ({meta.validation.password_len.min}-{meta.validation.password_len.max} chars) <span className="text-red-600">*</span>
                             </label>
                             <button
                               type="button"
@@ -1561,8 +1520,8 @@ export const ApplyQuote: React.FC = () => {
                         </div>
 
                         <div className="text-[11px] text-[var(--ink-tertiary)] space-y-0.5 pt-1">
-                          <p className={password.length >= 10 && password.length <= 128 ? 'text-emerald-700 font-medium' : ''}>
-                            {password.length >= 10 && password.length <= 128 ? '✓' : '○'} Length between 10 and 128 characters
+                          <p className={password.length >= meta.validation.password_len.min && password.length <= meta.validation.password_len.max ? 'text-emerald-700 font-medium' : ''}>
+                            {password.length >= meta.validation.password_len.min && password.length <= meta.validation.password_len.max ? '✓' : '○'} Length between {meta.validation.password_len.min} and {meta.validation.password_len.max} characters
                           </p>
                           <p className={password && password === confirmPassword ? 'text-emerald-700 font-medium' : ''}>
                             {password && password === confirmPassword ? '✓' : '○'} Passwords match
@@ -1580,19 +1539,19 @@ export const ApplyQuote: React.FC = () => {
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                           <label htmlFor="applicant-age" className="block text-[11px] font-medium uppercase text-[var(--ink-tertiary)] mb-1">
-                            Age (18–100 years)
+                            Age ({meta.validation.age.min}–{meta.validation.age.max} years)
                           </label>
                           <input
                             id="applicant-age"
                             type="number"
-                            min="18"
-                            max="100"
+                            min={meta.validation.age.min}
+                            max={meta.validation.age.max}
                             value={age}
                             onChange={(e) => setAge(e.target.value === '' ? '' : parseInt(e.target.value, 10))}
                             onBlur={() => markTouched('age')}
                             aria-invalid={shouldShowError('age')}
                             aria-describedby={shouldShowError('age') ? 'applicant-age-error' : undefined}
-                            placeholder="e.g. 42"
+                            placeholder={`e.g. ${meta.validation.age.min}`}
                             className="w-full bg-white border border-[var(--border-ledger)] px-3 py-2 text-[13px] font-mono"
                           />
                           {shouldShowError('age') && (
@@ -1617,10 +1576,9 @@ export const ApplyQuote: React.FC = () => {
                             className="w-full bg-white border border-[var(--border-ledger)] px-3 py-2 text-[13px]"
                           >
                             <option value="">Select gender...</option>
-                            <option value="Female">Female</option>
-                            <option value="Male">Male</option>
-                            <option value="Other">Other</option>
-                            <option value="Prefer not to say">Prefer not to say</option>
+                            {meta.validation.genders.map((gOpt) => (
+                              <option key={gOpt} value={gOpt}>{gOpt}</option>
+                            ))}
                           </select>
                           {shouldShowError('gender') && (
                             <p id="applicant-gender-error" className="text-[11px] text-[var(--hazard-critical)] mt-1 font-medium flex items-center gap-1">
@@ -1686,27 +1644,27 @@ export const ApplyQuote: React.FC = () => {
                           <label htmlFor="applicant-land-ref" className="text-[11px] font-medium uppercase text-[var(--ink-tertiary)]">
                             Land Gat / Survey Reference <span className="text-red-600">*</span>
                           </label>
-                          <span className="text-[10px] text-[var(--ink-tertiary)]">Max 40 chars</span>
+                          <span className="text-[10px] text-[var(--ink-tertiary)]">Max {meta.validation.land_ref_max_len} chars</span>
                         </div>
                         <input
                           id="applicant-land-ref"
                           type="text"
-                          maxLength={40}
+                          maxLength={meta.validation.land_ref_max_len}
                           value={landReference}
                           onChange={(e) => setLandReference(e.target.value)}
                           onBlur={() => markTouched('landReference')}
                           aria-invalid={shouldShowError('landReference')}
                           aria-describedby={shouldShowError('landReference') ? 'applicant-land-ref-error' : undefined}
-                          placeholder="e.g. Gat No. 142/B, Akola Survey 88"
+                          placeholder="e.g. Gat / Survey Reference No."
                           className="w-full bg-white border border-[var(--border-ledger)] px-3 py-2 text-[13px]"
                         />
                         <label className="flex items-center gap-2 mt-2 text-[12px] text-[var(--ink-secondary)] cursor-pointer">
                           <input
                             type="checkbox"
-                            checked={landReference === 'No land record (tenant or shared holding)'}
+                            checked={landReference === meta.validation.no_land_record_value}
                             onChange={(e) => {
                               if (e.target.checked) {
-                                setLandReference('No land record (tenant or shared holding)');
+                                setLandReference(meta.validation.no_land_record_value);
                               } else {
                                 setLandReference('');
                               }
@@ -1714,7 +1672,7 @@ export const ApplyQuote: React.FC = () => {
                             }}
                             className="h-3.5 w-3.5 border-[var(--border-ledger)]"
                           />
-                          <span>No land record (tenant or shared holding)</span>
+                          <span>{meta.validation.no_land_record_value}</span>
                         </label>
                         {shouldShowError('landReference') && (
                           <p id="applicant-land-ref-error" className="text-[11px] text-[var(--hazard-critical)] mt-1 font-medium flex items-center gap-1">
@@ -1869,7 +1827,7 @@ export const ApplyQuote: React.FC = () => {
                     onChange={(e) => setDistrict(e.target.value)}
                     className="w-full bg-[var(--bg-subtle)] border border-[var(--border-ledger)] px-3 py-2 text-[13px] font-medium"
                   >
-                    {DISTRICTS.map((d) => (
+                    {meta.districts.map((d) => (
                       <option key={d} value={d}>{d}</option>
                     ))}
                   </select>
@@ -1939,8 +1897,8 @@ export const ApplyQuote: React.FC = () => {
                       id="quote-area"
                       type="number"
                       step="0.5"
-                      min="0.5"
-                      max="100.0"
+                      min={meta.validation.area_acres.min}
+                      max={meta.validation.area_acres.max}
                       value={Number.isNaN(areaAcres) ? '' : areaAcres}
                       onChange={(e) => {
                         const val = e.target.value;
@@ -1961,8 +1919,8 @@ export const ApplyQuote: React.FC = () => {
                       id="quote-si-acre"
                       type="number"
                       step="5000"
-                      min="10000"
-                      max="100000"
+                      min={meta.validation.sum_insured_per_acre_inr.min}
+                      max={meta.validation.sum_insured_per_acre_inr.max}
                       value={Number.isNaN(sumInsuredPerAcre) ? '' : sumInsuredPerAcre}
                       onChange={(e) => {
                         const val = e.target.value;
@@ -1998,7 +1956,7 @@ export const ApplyQuote: React.FC = () => {
                     </div>
                   )}
                   <p className="text-[11px] text-[var(--ink-tertiary)] mt-1">
-                    Select the planned or actual sowing date (Kharif: 1 June – 31 October, Rabi: 1 November – 31 March). Prospective quotes allow dates up to 120 days ahead.
+                    Select the planned or actual sowing date (Kharif: {meta.season_windows.Kharif?.label}, Rabi: {meta.season_windows.Rabi?.label}). Prospective quotes allow dates up to {meta.sowing_window_limits.max_days_ahead} days ahead.
                   </p>
                 </div>
 
@@ -2065,24 +2023,24 @@ export const ApplyQuote: React.FC = () => {
                     <span className="text-[18px] font-bold font-mono text-[var(--ink-primary)] tabular-nums">
                       {quote
                         ? `${quote.observed_oni_at_inception >= 0 ? '+' : ''}${quote.observed_oni_at_inception.toFixed(2)} °C`
-                        : '+2.46 °C'}
+                        : `${meta.climate_banner.latest_observed_oni >= 0 ? '+' : ''}${meta.climate_banner.latest_observed_oni.toFixed(2)} °C`}
                     </span>
                   </div>
                   <div className="flex justify-between items-baseline text-[12px]">
                     <span className="text-[var(--ink-tertiary)]">Observation Month:</span>
                     <span
                       className="font-medium text-[var(--ink-primary)] cursor-help border-b border-dotted border-[var(--border-strong)]"
-                      title={quote?.oni_period_note || "Antecedent complete month before sowing"}
+                      title={quote?.oni_period_note || 'Antecedent complete month before sowing'}
                     >
                       {quote?.oni_period && quote?.oni_period_months
                         ? `${quote.oni_period} (${quote.oni_period_months})`
-                        : (quote?.oni_period || 'MAM 2026 (observed)')}
+                        : (quote?.oni_period || `${meta.climate_banner.latest_observed_oni_period} (${meta.climate_banner.latest_observed_oni_status})`)}
                     </span>
                   </div>
                   <div className="flex justify-between items-baseline text-[12px]">
                     <span className="text-[var(--ink-tertiary)]">ENSO Inception State:</span>
                     <span className="font-medium text-[var(--ink-primary)]">
-                      {quote?.enso_phase || (quote ? classifyEnsoPhase(quote.observed_oni_at_inception) : 'El Niño')}
+                      {quote?.enso_phase || (quote ? classifyEnsoPhase(quote.observed_oni_at_inception, meta.climate_banner.enso_el_nino_threshold, meta.climate_banner.enso_la_nina_threshold) : meta.climate_banner.current_enso_phase)}
                     </span>
                   </div>
                 </div>
@@ -2099,9 +2057,20 @@ export const ApplyQuote: React.FC = () => {
 
               <div className="p-4 bg-stone-50 border border-[var(--border-ledger)] text-[12px] text-[var(--ink-secondary)]">
                 <span className="font-semibold text-[var(--ink-primary)] block mb-1">Design rule: Cover is never refused</span>
-                Insurance cover is guaranteed across all 12 Maharashtra pilot districts. Higher hazard holdings receive elevated pricing tiers and agronomic extension advisories, never refusal of underwriting.
+                Insurance cover is guaranteed across all {meta.districts.length} {meta.pilot_state} pilot districts. Higher hazard holdings receive elevated pricing tiers and agronomic extension advisories, never refusal of underwriting.
               </div>
             </div>
+          </div>
+        )}
+
+        {/* Missing quote notice when navigating directly to Step 3+ */}
+        {currentStep >= 3 && !activeQuote && (
+          <div className="max-w-2xl mx-auto">
+            <ErrorState
+              title="No Active Server Quote"
+              message="Complete Step 2 (Holding Details) to compute risk probabilities and premium terms from the server before viewing this step."
+              onRetry={() => setCurrentStep(2)}
+            />
           </div>
         )}
 
@@ -2132,7 +2101,7 @@ export const ApplyQuote: React.FC = () => {
                         Step 3: Actuarial Survival Risk &amp; Gross Premium
                       </h2>
                     <span className="text-[11px] font-mono px-2 py-0.5 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-xs">
-                      Quote valid for {step3Quote.quote_validity_days || 14} days
+                      Quote valid for {step3Quote.quote_validity_days ?? meta.quote_validity_days} days
                     </span>
                   </div>
                   <p className="text-[13px] text-[var(--ink-secondary)] mt-0.5">
@@ -2173,7 +2142,7 @@ export const ApplyQuote: React.FC = () => {
                   isSimulated
                 />
                 <StatFigure
-                  label="80% Parameter Band"
+                  label={`${meta.assumptions.parameter_uncertainty_band_pct}% Parameter Band`}
                   value={`${step3Quote.claim_prob_parameter_uncertainty_interval[0]}% – ${step3Quote.claim_prob_parameter_uncertainty_interval[1]}%`}
                   subValue="Coefficient Covariance"
                   isSimulated
@@ -2189,7 +2158,7 @@ export const ApplyQuote: React.FC = () => {
                   label="Gross Commercial Premium"
                   value={formatCurrencyPaisa(step3Quote.gross_premium_inr)}
                   isAssumption
-                  assumptionNote="Loading assumption: 25.0% actuarial loading"
+                  assumptionNote={`Loading assumption: ${(step3Quote.loading_factor != null ? step3Quote.loading_factor * 100 : meta.assumptions.loading_pct).toFixed(1)}% actuarial loading`}
                 />
               </div>
 
@@ -2198,14 +2167,14 @@ export const ApplyQuote: React.FC = () => {
                 <div>
                   <span className="font-semibold text-[var(--ink-primary)] block mb-0.5">ONI (legacy index, NOAA CPC):</span>
                   <div className="space-y-1 font-mono text-[11px] text-[var(--ink-secondary)]">
-                    <div>Latest observed ONI: <strong className="text-[var(--ink-primary)]">{step3Quote.latest_observed_oni != null ? (step3Quote.latest_observed_oni >= 0 ? '+' : '') + step3Quote.latest_observed_oni.toFixed(2) : '+2.46'} °C ({step3Quote.latest_observed_oni_period || step3Quote.oni_period || 'ASO 2026'})</strong></div>
-                    <div>ONI used by the model: <strong className="text-[var(--ink-primary)]">{step3Quote.model_oni_value != null ? (step3Quote.model_oni_value >= 0 ? '+' : '') + step3Quote.model_oni_value.toFixed(2) : '+2.14'} °C ({step3Quote.model_oni_period || 'mean of JJA, JAS, ASO 2026'})</strong></div>
+                    <div>Latest observed ONI: <strong className="text-[var(--ink-primary)]">{step3Quote.latest_observed_oni != null ? `${step3Quote.latest_observed_oni >= 0 ? '+' : ''}${step3Quote.latest_observed_oni.toFixed(2)} °C (${step3Quote.latest_observed_oni_period || step3Quote.oni_period || 'N/A'})` : 'Not available'}</strong></div>
+                    <div>ONI used by the model: <strong className="text-[var(--ink-primary)]">{step3Quote.model_oni_value != null ? `${step3Quote.model_oni_value >= 0 ? '+' : ''}${step3Quote.model_oni_value.toFixed(2)} °C (${step3Quote.model_oni_period || 'N/A'})` : 'Not available'}</strong></div>
                   </div>
                 </div>
                 <div className="border-t md:border-t-0 md:border-l border-[var(--border-ledger)] md:pl-3 pt-2 md:pt-0">
                   <span className="font-semibold text-[var(--ink-primary)] block mb-0.5">Counterfactual Neutral Baseline:</span>
                   <div className="text-[11px] text-[var(--ink-secondary)]">
-                    Claim probability at ONI 0.0 °C: <strong className="font-mono text-[var(--ink-primary)]">{step3Quote.neutral_baseline_claim_prob_pct ?? (step3Quote as any).claim_prob_neutral ?? 15.35}%</strong>
+                    Claim probability at ONI 0.0 °C: <strong className="font-mono text-[var(--ink-primary)]">{step3Quote.neutral_baseline_claim_prob_pct ?? (step3Quote as any).claim_prob_neutral ?? 'N/A'}%</strong>
                   </div>
                   <p className="text-[10px] text-[var(--ink-tertiary)] mt-1">
                     Risk Multiplier = Claim Probability &divide; Neutral Probability ({step3Quote.claim_prob_pct}% &divide; {step3Quote.neutral_baseline_claim_prob_pct}% = {formatRatio(step3Quote.relative_risk_multiplier ?? step3Quote.relative_hazard_multiplier)}).
@@ -2235,24 +2204,24 @@ export const ApplyQuote: React.FC = () => {
                   </div>
                   <div>
                     <span className="text-[var(--ink-tertiary)]">2. Expected Loss:</span>{' '}
-                    <span>{step3Quote.claim_prob_pct}% (P) &times; {formatCurrencyPaisa(step3Quote.total_sum_insured_inr)} (SI) &times; 60.0% (Severity [Assumption]) = </span>
+                    <span>{step3Quote.claim_prob_pct}% (P) &times; {formatCurrencyPaisa(step3Quote.total_sum_insured_inr)} (SI) &times; {(step3Quote.loss_severity != null ? step3Quote.loss_severity * 100 : meta.assumptions.loss_severity_pct).toFixed(1)}% (Severity [Assumption]) = </span>
                     <strong className="font-bold">{formatCurrencyPaisa(step3Quote.expected_loss_inr)}</strong>
                   </div>
                   <div>
                     <span className="text-[var(--ink-tertiary)]">3. Gross Premium:</span>{' '}
-                    <span>{formatCurrencyPaisa(step3Quote.expected_loss_inr)} (EL) &times; (1 + 0.25 [Loading Assumption]) = </span>
+                    <span>{formatCurrencyPaisa(step3Quote.expected_loss_inr)} (EL) &times; (1 + {(step3Quote.loading_factor ?? meta.assumptions.loading_pct / 100).toFixed(2)} [Loading Assumption]) = </span>
                     <strong className="font-bold text-[var(--accent-ochre-dark)]">{formatCurrencyPaisa(step3Quote.gross_premium_inr)}</strong>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[11px] text-[var(--ink-secondary)] pt-1">
                   <div>
-                    <span className="font-semibold uppercase text-[var(--ink-primary)]">Loss Severity: 60.0%</span>{' '}
+                    <span className="font-semibold uppercase text-[var(--ink-primary)]">Loss Severity: {(step3Quote.loss_severity != null ? step3Quote.loss_severity * 100 : meta.assumptions.loss_severity_pct).toFixed(1)}%</span>{' '}
                     <span className="font-mono px-1 py-0.2 bg-stone-200 text-stone-800 rounded-xs">[Assumption]</span>
                     <p className="mt-0.5">Assumed average loss on a claim trigger. Not based on payout data.</p>
                   </div>
                   <div>
-                    <span className="font-semibold uppercase text-[var(--ink-primary)]">Commercial Loading: 25.0%</span>{' '}
+                    <span className="font-semibold uppercase text-[var(--ink-primary)]">Commercial Loading: {(step3Quote.loading_factor != null ? step3Quote.loading_factor * 100 : meta.assumptions.loading_pct).toFixed(1)}%</span>{' '}
                     <span className="font-mono px-1 py-0.2 bg-stone-200 text-stone-800 rounded-xs">[Assumption]</span>
                     <p className="mt-0.5">Actuarial expense allowance covering capital reserving and administrative costs.</p>
                   </div>
@@ -2398,7 +2367,12 @@ export const ApplyQuote: React.FC = () => {
                   <span>Co-Financing Architecture &amp; Actuarial Assumptions</span>
                 </div>
                 <p>
-                  <strong>Actuarial Assumption:</strong> The Cox survival model premium is treated as the actuarial premium under PMFBY guideline rules. Farmer payable under PMFBY is 2.0% of Sum Insured for Kharif foodgrains/oilseeds (1.5% Rabi, 5.0% Cotton). Centre premium rate subsidy is capped at 30% for un-irrigated (25% for irrigated) holdings; the State absorbs 100% of excess subsidy above the cap.
+                  <strong>Actuarial Assumption:</strong> The {meta.model_family} model premium is treated as the actuarial premium under official guideline rules.
+                  {schemesCatalog?.pmfby_parameters ? (
+                    <>
+                      {' '}Farmer guideline payable under PMFBY is {(schemesCatalog.pmfby_parameters.farmer_rates?.kharif_foodgrains_oilseeds * 100).toFixed(1)}% of Sum Insured for Kharif foodgrains/oilseeds ({(schemesCatalog.pmfby_parameters.farmer_rates?.rabi_foodgrains_oilseeds * 100).toFixed(1)}% Rabi, {(schemesCatalog.pmfby_parameters.farmer_rates?.commercial_horticultural * 100).toFixed(1)}% commercial). Centre premium rate subsidy is capped at {(schemesCatalog.pmfby_parameters.unirrigated_premium_rate_cap * 100).toFixed(0)}% for un-irrigated ({(schemesCatalog.pmfby_parameters.irrigated_premium_rate_cap * 100).toFixed(0)}% for irrigated) holdings; the State absorbs any excess subsidy above the cap.
+                    </>
+                  ) : null}
                 </p>
                 <p>
                   <strong>Private Scheme Offset:</strong> Private/sponsor co-financing offsets the farmer guideline share down to ₹0.00 while Centre and State shares remain untouched.
@@ -2663,11 +2637,11 @@ export const ApplyQuote: React.FC = () => {
                             <input
                               type="text"
                               required
-                              minLength={3}
-                              maxLength={60}
+                              minLength={meta.validation.custom_scheme_name_len.min}
+                              maxLength={meta.validation.custom_scheme_name_len.max}
                               value={govFormName}
                               onChange={(e) => setGovFormName(e.target.value)}
-                              placeholder="e.g. Maharashtra Drought Relief Scheme"
+                              placeholder="e.g. Custom Government Subsidy"
                               className="w-full text-[12px] p-1.5 border border-[var(--border-ledger)] rounded-xs"
                             />
                           </div>
@@ -2677,11 +2651,11 @@ export const ApplyQuote: React.FC = () => {
                               type="number"
                               required
                               step="0.1"
-                              min="0.1"
-                              max="100.0"
+                              min={meta.validation.custom_scheme_share_pct.min}
+                              max={meta.validation.custom_scheme_share_pct.max}
                               value={govFormShare}
                               onChange={(e) => setGovFormShare(e.target.value)}
-                              placeholder="e.g. 48.5"
+                              placeholder="Enter share %"
                               className="w-full text-[12px] p-1.5 border border-[var(--border-ledger)] rounded-xs"
                             />
                           </div>
@@ -2932,11 +2906,11 @@ export const ApplyQuote: React.FC = () => {
                           <input
                             type="text"
                             required
-                            minLength={3}
-                            maxLength={60}
+                            minLength={meta.validation.custom_scheme_name_len.min}
+                            maxLength={meta.validation.custom_scheme_name_len.max}
                             value={privFormName}
                             onChange={(e) => setPrivFormName(e.target.value)}
-                            placeholder="e.g. Agri-Corporate Sustainability Grant"
+                            placeholder="e.g. Custom Sponsor Contribution"
                             className="w-full text-[12px] p-1.5 border border-[var(--border-ledger)] rounded-xs"
                           />
                         </div>
@@ -2946,11 +2920,11 @@ export const ApplyQuote: React.FC = () => {
                             type="number"
                             required
                             step="0.1"
-                            min="0.1"
-                            max="100.0"
+                            min={meta.validation.custom_scheme_share_pct.min}
+                            max={meta.validation.custom_scheme_share_pct.max}
                             value={privFormShare}
                             onChange={(e) => setPrivFormShare(e.target.value)}
-                            placeholder="e.g. 25.0"
+                            placeholder="Enter share %"
                             className="w-full text-[12px] p-1.5 border border-[var(--border-ledger)] rounded-xs"
                           />
                         </div>
@@ -3098,7 +3072,7 @@ export const ApplyQuote: React.FC = () => {
                       <div className="p-2.5 bg-indigo-50/70 border border-indigo-200 text-indigo-900 text-[12px] rounded-xs flex items-center gap-2">
                         <span aria-hidden="true">⚖️</span>
                         <span>
-                          Farmer contribution capped at {formatCurrencyPaisa(farmerInr)} (₹200.00 per acre); Government top-up covers excess of {formatCurrencyPaisa(capTopupInr)}.
+                          Farmer contribution capped at {formatCurrencyPaisa(farmerInr)} ({formatCurrencyPaisa(meta.assumptions.farmer_cap_per_acre_inr)} per acre); Government top-up covers excess of {formatCurrencyPaisa(capTopupInr)}.
                         </span>
                       </div>
                     )}
@@ -3588,14 +3562,17 @@ export const ApplyQuote: React.FC = () => {
                   {activeFunding.farmer_capped ? (
                     <p className="text-[var(--accent-ochre-dark)] font-medium">
                       <strong>Configured Farmer Cap Applied:</strong> Farmer contribution is capped at{' '}
-                      <strong>₹200.00/acre</strong> (total <strong>{formatCurrencyPaisa(quote.area_acres * 200)}</strong>).
+                      <strong>{formatCurrencyPaisa(meta.assumptions.farmer_cap_per_acre_inr)}/acre</strong> (total <strong>{formatCurrencyPaisa(quote.area_acres * meta.assumptions.farmer_cap_per_acre_inr)}</strong>).
                       The government subsidy absorbs the excess uncapped remainder.
                     </p>
                   ) : (
                     <p className="text-[var(--ink-secondary)]">
                       <strong>Farmer Cap Did Not Bind:</strong> Farmer contribution of{' '}
-                      <strong>{formatCurrencyPaisa(activeFunding.farmer_inr)}</strong> is within the configured cap of{' '}
-                      <strong>{formatCurrencyPaisa(quote.area_acres * 200)}</strong> (₹200.00/acre); standard {activeFunding.farmer_pct}% remainder share applies.
+                      <strong>{formatCurrencyPaisa(activeFunding.farmer_inr)}</strong>
+                      {meta.assumptions.farmer_cap_enabled ? (
+                        <> is within the configured cap of <strong>{formatCurrencyPaisa(quote.area_acres * meta.assumptions.farmer_cap_per_acre_inr)}</strong> ({formatCurrencyPaisa(meta.assumptions.farmer_cap_per_acre_inr)}/acre)</>
+                      ) : null}
+                      ; standard {activeFunding.farmer_pct}% share applies.
                     </p>
                   )}
                 </div>
@@ -3617,7 +3594,7 @@ export const ApplyQuote: React.FC = () => {
                         Premium Financing Schedule
                       </h3>
                       <span className="text-[11px] font-mono text-[var(--ink-secondary)]">
-                        Capped Rate Ceiling: 10.0% p.a.
+                        Capped Rate Ceiling: {meta.assumptions.instalment_rate_cap_pct.toFixed(1)}% p.a.
                       </span>
                     </div>
 
@@ -3632,11 +3609,11 @@ export const ApplyQuote: React.FC = () => {
                           onChange={(e) => setFinancingInstalments(parseInt(e.target.value))}
                           className="w-full bg-white border border-[var(--border-ledger)] px-3 py-2 text-[13px] font-mono font-medium"
                         >
-                          <option value="1">1 Month (Lump-Sum Payment)</option>
-                          <option value="2">2 Monthly Instalments</option>
-                          <option value="3">3 Monthly Instalments</option>
-                          <option value="4">4 Monthly Instalments (Standard Single Season)</option>
-                          <option value="6">6 Monthly Instalments</option>
+                          {meta.financing_term_options.map((nTerm) => (
+                            <option key={nTerm} value={String(nTerm)}>
+                              {nTerm === 1 ? '1 Month (Lump-Sum Payment)' : `${nTerm} Monthly Instalments`}
+                            </option>
+                          ))}
                         </select>
                       </div>
 
@@ -3650,11 +3627,11 @@ export const ApplyQuote: React.FC = () => {
                           onChange={(e) => setFinancingRatePct(parseFloat(e.target.value))}
                           className="w-full bg-white border border-[var(--border-ledger)] px-3 py-2 text-[13px] font-mono font-medium"
                         >
-                          <option value="0">0.0% (Zero-Interest Extension Scheme)</option>
-                          <option value="2">2.0% (Subsidised Priority Sector Rate)</option>
-                          <option value="4">4.0% (Default Smallholder Actuarial Rate)</option>
-                          <option value="6">6.0% (Standard Agricultural Lending Rate)</option>
-                          <option value="10">10.0% (Upper Cap Ceiling)</option>
+                          {meta.financing_rate_options.map((opt) => (
+                            <option key={opt.rate_pct} value={String(opt.rate_pct)}>
+                              {opt.label}
+                            </option>
+                          ))}
                         </select>
                       </div>
                     </div>

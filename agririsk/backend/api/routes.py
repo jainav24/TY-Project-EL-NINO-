@@ -4,10 +4,10 @@ Exposes endpoints for portfolio risk ranking, what-if climate stress tests,
 public farmer advisories, Gemini explainability, and the model card.
 """
 
+import functools
 import html
 import json
 import uuid
-from decimal import Decimal
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -32,35 +32,47 @@ from backend.api.auth import (
 from backend.api.chat import generate_explanation
 from backend.api.rate_limiter import advisory_rate_limiter, chat_rate_limiter
 from backend.api.schemas import (
+    AssumptionsMeta,
     CapTopupInfo,
     ChatRequest,
     ChatResponse,
+    ClimateBannerMeta,
     CreateSchemeRequest,
+    CropBenchmarkItem,
     DeleteSchemeResponse,
     DistrictHazardRank,
     FarmerAdvisoryResponse,
     FarmerPayerInfo,
+    FinancingRateOptionMeta,
     FundingBreakdown,
     FundingQuoteRequest,
     FundingQuoteResponse,
     InstalmentItem,
     IssuePolicyRequest,
+    MetaResponse,
+    MinMaxRangeMeta,
     ModelCardResponse,
     PolicyDetailResponse,
     PolicyRecord,
     PortfolioRiskResponse,
+    PortfolioSurvivalPoint,
     QuoteRequest,
     QuoteResponse,
     ReferenceSchemeItem,
     RegisterSummaryResponse,
     ReserveEstimateBand,
+    RiskTierMeta,
+    ScenarioOptionMeta,
     SchemeItem,
     SchemePayerInfo,
     SchemesCatalogResponse,
     SeasonSimulationResponse,
+    SeasonWindowMeta,
     SimulatedOutcomeResponse,
+    SowingWindowLimitsMeta,
     TemporalWindowPayout,
     TimelineSurvivalPoint,
+    ValidationLimitsMeta,
     WhatIfRequest,
     WhatIfResponse,
 )
@@ -76,16 +88,20 @@ from backend.config import settings
 from backend.data.dgp_config import dgp_config
 from backend.data.oni import fetch_and_load_oni
 from backend.data.synthetic_claims import load_policies_dataset
-from backend.ml.rating import (
-    NEUTRAL_CROP_BASELINES,
-)
+from backend.ml.feature_engineering import classify_enso_phase
 from backend.ml.scenarios import (
     DEFAULT_LOSS_SEVERITY,
+    NAIVE_BASELINE_LOSS_RATIO,
     SCENARIOS_CONFIG,
     aggregate_portfolio_reserves,
     predict_survival_curves,
 )
-from backend.pricing.config import get_eligible_schemes, get_scheme_by_id, pricing_config
+from backend.pricing.config import (
+    get_crops_for_season,
+    get_eligible_schemes,
+    get_scheme_by_id,
+    pricing_config,
+)
 from backend.pricing.db import get_db
 from backend.pricing.funding import split, split_funding
 from backend.pricing.instalments import amortise
@@ -119,16 +135,260 @@ def mask_email(email: Optional[str]) -> Optional[str]:
 router = APIRouter()
 
 # Ephemeral in-memory store for stateless quote parameters so POST /policies can recompute
-_transient_quotes: Dict[str, Dict[str, Any]] = {
-    "Q-PREVIEW-AKOLA": {
-        "district": "Akola",
-        "crop": "Soybean",
-        "season": "Kharif",
-        "area_acres": 5.0,
-        "sum_insured_per_acre": 30000.0,
-        "gross_premium_inr": Decimal("13950.00"),
+_transient_quotes: Dict[str, Dict[str, Any]] = {}
+
+
+def _format_enso_display(oni_val: float) -> str:
+    phase = classify_enso_phase(oni_val)
+    if phase == "El Nino":
+        return "El Niño"
+    if phase == "La Nina":
+        return "La Niña"
+    return phase
+
+
+@functools.lru_cache(maxsize=4)
+def _build_cached_static_meta(
+    max_days: int,
+    backtest_mode: bool,
+    farmer_cap_enabled: bool,
+    model_version: str,
+) -> Dict[str, Any]:
+    """Build static configuration payload for GET /meta."""
+    del max_days, backtest_mode, farmer_cap_enabled, model_version  # cache key inputs
+    season_map = {
+        s: get_crops_for_season(s)
+        for s in ("Kharif", "Rabi")
     }
-}
+    crop_maturity = {
+        name: cfg.admin_censor_days
+        for name, cfg in dgp_config.crops.items()
+    }
+    season_windows = {
+        "Kharif": SeasonWindowMeta(
+            start_month=pricing_config.kharif_start_month,
+            start_day=pricing_config.kharif_start_day,
+            end_month=pricing_config.kharif_end_month,
+            end_day=pricing_config.kharif_end_day,
+            label="1 June – 31 October",
+        ),
+        "Rabi": SeasonWindowMeta(
+            start_month=pricing_config.rabi_start_month,
+            start_day=pricing_config.rabi_start_day,
+            end_month=pricing_config.rabi_end_month,
+            end_day=pricing_config.rabi_end_day,
+            label="1 November – 31 March",
+        ),
+    }
+    off_season_label = "1 April – 31 May"
+
+    elevated = pricing_config.tier_multiplier_elevated
+    high = pricing_config.tier_multiplier_high
+    risk_tiers = [
+        RiskTierMeta(
+            tier=1,
+            code="Tier 1",
+            label="Tier 1: Standard Cover",
+            short_label="Standard Cover",
+            min_multiplier=None,
+            max_multiplier=elevated,
+            legacy_prob_cutoff_pct=None,
+            description=f"Relative climate risk multiplier M_i < {elevated:.2f}x",
+        ),
+        RiskTierMeta(
+            tier=2,
+            code="Tier 2",
+            label="Tier 2: Elevated Cover",
+            short_label="Elevated Cover",
+            min_multiplier=elevated,
+            max_multiplier=high,
+            legacy_prob_cutoff_pct=settings.TIER2_THRESHOLD_PCT,
+            description=f"{elevated:.2f}x <= M_i < {high:.2f}x (mandatory agronomic advisory attached)",
+        ),
+        RiskTierMeta(
+            tier=3,
+            code="Tier 3",
+            label="Tier 3: High Risk Cover",
+            short_label="High Risk Cover",
+            min_multiplier=high,
+            max_multiplier=None,
+            legacy_prob_cutoff_pct=settings.TIER3_THRESHOLD_PCT,
+            description=f"M_i >= {high:.2f}x (cover never refused; mandatory advisory attached)",
+        ),
+    ]
+
+    scen_key_map = {
+        "Neutral": "neutral",
+        "Moderate_El_Nino": "moderate",
+        "Strong_El_Nino": "strong",
+    }
+    scenarios = [
+        ScenarioOptionMeta(
+            key=scen_key_map.get(k, k.lower()),
+            name=sc.name,
+            label=f"{sc.name} (ONI {sc.lagged_oni:+.1f} °C, {sc.antecedent_rf_dev:+.0f}% rain)",
+            lagged_oni=sc.lagged_oni,
+            antecedent_rf_dev_pct=sc.antecedent_rf_dev,
+            description=sc.description,
+        )
+        for k, sc in SCENARIOS_CONFIG.items()
+    ]
+
+    return {
+        "pilot_state": settings.PILOT_STATE,
+        "districts": list(dgp_config.districts),
+        "seasons": ["Kharif", "Rabi"],
+        "crops": list(dgp_config.crops.keys()),
+        "crops_by_season": season_map,
+        "crop_maturity_days": crop_maturity,
+        "season_windows": season_windows,
+        "off_season_window_label": off_season_label,
+        "sowing_window_limits": SowingWindowLimitsMeta(
+            max_days_ahead=pricing_config.max_sowing_window_days,
+            backtest_mode=pricing_config.backtest_mode,
+            max_oni_staleness_months=pricing_config.max_oni_staleness_months,
+            max_oni_cache_staleness_months=pricing_config.max_oni_cache_staleness_months,
+        ),
+        "quote_validity_days": pricing_config.quote_validity_days,
+        "model_family": pricing_config.model_family,
+        "training_period_label": f"{dgp_config.start_year}–{dgp_config.end_year}",
+        "temporal_holdout_train_label": dgp_config.temporal_holdout_train_label,
+        "temporal_holdout_test_label": dgp_config.temporal_holdout_test_label,
+        "spatial_holdout_train_districts": dgp_config.spatial_holdout_train_districts,
+        "spatial_holdout_test_districts": dgp_config.spatial_holdout_test_districts,
+        "assumptions": AssumptionsMeta(
+            loss_severity_pct=round(pricing_config.loss_severity * 100.0, 2),
+            loading_pct=round(pricing_config.premium_loading * 100.0, 2),
+            parameter_uncertainty_band_pct=pricing_config.parameter_uncertainty_band_pct,
+            farmer_cap_enabled=pricing_config.farmer_cap_enabled,
+            farmer_cap_per_acre_inr=pricing_config.farmer_cap_per_acre_inr,
+            farmer_min_share_percent=pricing_config.farmer_min_share_percent,
+            funding_gov_default_pct=pricing_config.funding_gov_default_pct,
+            funding_private_default_pct=pricing_config.funding_private_default_pct,
+            instalment_rate_default_pct=pricing_config.instalment_rate_default_pct,
+            instalment_rate_cap_pct=pricing_config.instalment_rate_cap_pct,
+            instalment_n_default=settings.INSTALMENT_N,
+            naive_baseline_loss_ratio_pct=round(NAIVE_BASELINE_LOSS_RATIO * 100.0, 1),
+            vulnerability_window_days=pricing_config.vulnerability_window_days,
+            dgp_version=dgp_config.dgp_version,
+            dgp_shape_rho=dgp_config.weibull_rho,
+            dgp_scale_lambda=dgp_config.weibull_lambda,
+        ),
+        "risk_tiers": risk_tiers,
+        "validation": ValidationLimitsMeta(
+            area_acres=MinMaxRangeMeta(
+                min=pricing_config.area_acres_min,
+                max=pricing_config.area_acres_max,
+                default=pricing_config.area_acres_default,
+            ),
+            sum_insured_per_acre_inr=MinMaxRangeMeta(
+                min=pricing_config.sum_insured_per_acre_min_inr,
+                max=pricing_config.sum_insured_per_acre_max_inr,
+                default=pricing_config.sum_insured_per_acre_default_inr,
+            ),
+            instalments=MinMaxRangeMeta(
+                min=float(pricing_config.instalments_min),
+                max=float(pricing_config.instalments_max),
+                default=float(pricing_config.instalments_default),
+            ),
+            interest_rate_pct=MinMaxRangeMeta(
+                min=0.0,
+                max=pricing_config.instalment_rate_cap_pct,
+                default=pricing_config.instalment_rate_default_pct,
+            ),
+            custom_scheme_share_pct=MinMaxRangeMeta(
+                min=pricing_config.custom_scheme_share_min_pct,
+                max=pricing_config.custom_scheme_share_max_pct,
+            ),
+            custom_scheme_name_len=MinMaxRangeMeta(
+                min=float(pricing_config.custom_scheme_name_min_len),
+                max=float(pricing_config.custom_scheme_name_max_len),
+            ),
+            age=MinMaxRangeMeta(
+                min=float(pricing_config.age_min),
+                max=float(pricing_config.age_max),
+            ),
+            password_len=MinMaxRangeMeta(
+                min=float(pricing_config.password_min_len),
+                max=float(pricing_config.password_max_len),
+            ),
+            full_name_len=MinMaxRangeMeta(
+                min=float(pricing_config.full_name_min_len),
+                max=float(pricing_config.full_name_max_len),
+            ),
+            land_ref_max_len=pricing_config.land_ref_max_len,
+            no_land_record_value=pricing_config.no_land_record_value,
+            consent_version=pricing_config.consent_version,
+            languages=list(pricing_config.supported_languages),
+            genders=list(pricing_config.gender_options),
+            what_if_portfolio_size=MinMaxRangeMeta(
+                min=float(pricing_config.what_if_portfolio_size_min),
+                max=float(pricing_config.what_if_portfolio_size_max),
+                default=float(pricing_config.what_if_portfolio_size_default),
+            ),
+            what_if_sum_insured_inr=MinMaxRangeMeta(
+                min=pricing_config.what_if_sum_insured_min_inr,
+                max=pricing_config.what_if_sum_insured_max_inr,
+                default=pricing_config.what_if_sum_insured_default_inr,
+            ),
+            assistant_max_chars=pricing_config.assistant_max_chars,
+        ),
+        "scenarios": scenarios,
+        "financing_term_options": list(pricing_config.financing_term_options),
+        "financing_rate_options": [
+            FinancingRateOptionMeta(**opt) for opt in pricing_config.financing_rate_options
+        ],
+        "statuses": ["Active", "Matured", "Claimed"],
+        "helplines": {
+            "pmfby": settings.PMFBY_HELPLINE,
+            "kisan_call_centre": settings.KISAN_CALL_CENTRE_HELPLINE,
+            "crisis_distress": settings.CRISIS_DISTRESS_HELPLINE,
+        },
+        "demo_account_label": pricing_config.demo_account_label,
+        "data_source": pricing_config.data_source,
+        "model_version": pricing_config.model_version,
+    }
+
+
+@router.get(
+    "/meta",
+    response_model=MetaResponse,
+    summary="Platform Configuration & Domain Metadata",
+    description="Read-only single source of truth for districts, crops, season windows, assumptions, risk tiers, validation limits, and latest ONI banner state.",
+)
+def get_platform_meta(response: Response) -> MetaResponse:
+    response.headers["Cache-Control"] = "public, max-age=60"
+    oni_df = fetch_and_load_oni()
+    latest_row = oni_df.iloc[-1]
+    latest_oni = float(latest_row["oni_anomaly"])
+    latest_period = f"{latest_row['season']} {int(latest_row['year'])}"
+    latest_year = int(latest_row["year"])
+    latest_month = int(latest_row["month"])
+    default_season_name = (
+        "Kharif"
+        if pricing_config.kharif_start_month <= latest_month <= pricing_config.kharif_end_month
+        else "Rabi"
+    )
+
+    static_meta = _build_cached_static_meta(
+        pricing_config.max_sowing_window_days,
+        pricing_config.backtest_mode,
+        pricing_config.farmer_cap_enabled,
+        pricing_config.model_version,
+    )
+    return MetaResponse(
+        **static_meta,
+        climate_banner=ClimateBannerMeta(
+            latest_observed_oni=round(latest_oni, 2),
+            latest_observed_oni_period=latest_period,
+            latest_observed_oni_status="observed",
+            current_enso_phase=_format_enso_display(latest_oni),
+            default_season_label=f"{default_season_name} {latest_year}",
+            enso_el_nino_threshold=pricing_config.enso_el_nino_threshold,
+            enso_la_nina_threshold=pricing_config.enso_la_nina_threshold,
+            oni_source_label="NOAA CPC (legacy ONI, ERSST.v5)",
+        ),
+    )
 
 
 def get_loaded_model_from_app(request: Request):
@@ -184,14 +444,13 @@ def get_portfolio_risk(
     latest_row = oni_df.iloc[-1]
     latest_oni = float(latest_row["oni_anomaly"])
     latest_period = f"{latest_row['season']} {latest_row['year']}"
-    is_nino = latest_oni >= 0.5
-    is_nina = latest_oni <= -0.5
-    current_phase = "El Niño" if is_nino else ("La Niña" if is_nina else "Neutral")
+    current_phase = _format_enso_display(latest_oni)
 
     cph, _ = get_loaded_model_from_app(request)
     beta_oni = float(cph.params_["lagged_oni"])
     beta_rf = float(cph.params_["antecedent_rf_dev"])
     beta_irr = float(cph.params_["irrigated_fraction"])
+    beta_rabi = float(cph.params_["season_rabi"]) if "season_rabi" in cph.params_ else 0.0
 
     policies_df = load_policies_dataset()
     sub_df = policies_df[policies_df["season"] == norm_season]
@@ -241,8 +500,66 @@ def get_portfolio_risk(
     total_si_lakh = sum(d.total_sum_insured_lakh for d in dist_ranks)
     overall_surge = round(((total_curr - total_base) / max(0.01, total_base)) * 100.0, 1)
 
+    # Server-derived seasonal survival curves across scenarios from fitted Cox baseline hazard
+    h0_series = cph.baseline_cumulative_hazard_.iloc[:, 0]
+    season_rabi_ind = 1.0 if norm_season == "Rabi" else 0.0
+    mean_irr_season = float(sub_df["irrigated_fraction"].mean()) if not sub_df.empty else 0.20
+    curve_days = [0, 30, 60, 90, 120, 150]
+    scen_neutral = SCENARIOS_CONFIG["Neutral"]
+    scen_mod = SCENARIOS_CONFIG["Moderate_El_Nino"]
+    scen_strong = SCENARIOS_CONFIG["Strong_El_Nino"]
+
+    def _eta_for(scen: Any, beta_crop: float = 0.0, irr: float = mean_irr_season) -> float:
+        return (
+            beta_oni * scen.lagged_oni
+            + beta_rf * scen.antecedent_rf_dev
+            + beta_irr * irr
+            + beta_rabi * season_rabi_ind
+            + beta_crop
+        )
+
+    def _h0_at(day: int) -> float:
+        if day <= 0:
+            return 0.0
+        sub_h = h0_series[h0_series.index <= day]
+        return float(sub_h.iloc[-1]) if not sub_h.empty else 0.0
+
+    survival_curves: List[PortfolioSurvivalPoint] = []
+    for day in curve_days:
+        h0_t = _h0_at(day)
+        survival_curves.append(
+            PortfolioSurvivalPoint(
+                day=day,
+                neutral=round(float(np.exp(-h0_t * np.exp(_eta_for(scen_neutral)))), 4),
+                moderate=round(float(np.exp(-h0_t * np.exp(_eta_for(scen_mod)))), 4),
+                strong=round(float(np.exp(-h0_t * np.exp(_eta_for(scen_strong)))), 4),
+            )
+        )
+
+    crop_benchmarks: List[CropBenchmarkItem] = []
+    for crop_name in get_crops_for_season(norm_season):
+        crop_cfg = dgp_config.crops[crop_name]
+        h0_end = _h0_at(crop_cfg.admin_censor_days)
+        crop_dummy = f"crop_{crop_name}"
+        beta_crop = float(cph.params_[crop_dummy]) if crop_dummy in cph.params_ else 0.0
+        crop_df = sub_df[sub_df["crop"] == crop_name]
+        irr_c = float(crop_df["irrigated_fraction"].mean()) if not crop_df.empty else mean_irr_season
+        p_neut = (1.0 - float(np.exp(-h0_end * np.exp(_eta_for(scen_neutral, beta_crop, irr_c))))) * 100.0
+        p_mod = (1.0 - float(np.exp(-h0_end * np.exp(_eta_for(scen_mod, beta_crop, irr_c))))) * 100.0
+        p_strong = (1.0 - float(np.exp(-h0_end * np.exp(_eta_for(scen_strong, beta_crop, irr_c))))) * 100.0
+        crop_benchmarks.append(
+            CropBenchmarkItem(
+                name=crop_name,
+                season_days=crop_cfg.admin_censor_days,
+                neutral_risk_pct=round(p_neut, 1),
+                moderate_risk_pct=round(p_mod, 1),
+                strong_risk_pct=round(p_strong, 1),
+                surge_pct=round(((p_mod - p_neut) / max(0.01, p_neut)) * 100.0, 1),
+            )
+        )
+
     return PortfolioRiskResponse(
-        state="Maharashtra",
+        state=settings.PILOT_STATE,
         season=norm_season,
         current_enso_phase=current_phase,
         current_oni_anomaly=round(latest_oni, 2),
@@ -253,8 +570,10 @@ def get_portfolio_risk(
         total_current_claims=round(total_curr, 2),
         overall_claim_surge_pct=overall_surge,
         district_rankings=dist_ranks,
-        data_source="synthetic",
-        model_version="0.1.0",
+        survival_curves=survival_curves,
+        crop_benchmarks=crop_benchmarks,
+        data_source=pricing_config.data_source,
+        model_version=pricing_config.model_version,
     )
 
 
@@ -381,8 +700,8 @@ def post_what_if_scenario(
         naive_baseline_comparison=res["naive_baseline_comparison"],
         temporal_windows=windows,
         representative_survival_curve=timeline_pts,
-        data_source="synthetic",
-        model_version="0.1.0",
+        data_source=pricing_config.data_source,
+        model_version=pricing_config.model_version,
     )
 
 
@@ -415,26 +734,24 @@ def get_farmer_advisory(
     oni_df = fetch_and_load_oni()
     latest_oni = float(oni_df["oni_anomaly"].iloc[-1])
 
-    if latest_oni >= 1.5:
+    if latest_oni >= pricing_config.advisory_oni_severe_threshold:
         hazard_level = "Severe"
-        risk_pct = 22.5
-    elif latest_oni >= 0.5:
+        risk_pct = pricing_config.advisory_risk_severe_pct
+    elif latest_oni >= pricing_config.enso_el_nino_threshold:
         hazard_level = "Elevated"
-        risk_pct = 16.8
-    elif latest_oni <= -0.5:
+        risk_pct = pricing_config.advisory_risk_elevated_pct
+    elif latest_oni <= pricing_config.enso_la_nina_threshold:
         hazard_level = "Low"
-        risk_pct = 8.2
+        risk_pct = pricing_config.advisory_risk_low_pct
     else:
         hazard_level = "Moderate"
-        risk_pct = 11.5
+        risk_pct = pricing_config.advisory_risk_moderate_pct
 
-    is_nino = latest_oni >= 0.5
-    is_nina = latest_oni <= -0.5
-    phase = "El Niño" if is_nino else ("La Niña" if is_nina else "Neutral")
+    phase = _format_enso_display(latest_oni)
     effective_season = (
         season.strip().capitalize()
         if season
-        else ("Rabi" if crop in ("Gram", "Wheat") else "Kharif")
+        else ("Rabi" if crop in get_crops_for_season("Rabi") and crop not in get_crops_for_season("Kharif") else "Kharif")
     )
 
     # Load crop- and season-specific agronomic recommendations from advisory_rules.yaml
@@ -477,7 +794,7 @@ def get_farmer_advisory(
         current_oni_anomaly=round(latest_oni, 2),
         climate_hazard_level=hazard_level,
         estimated_crop_failure_risk_pct=risk_pct,
-        critical_vulnerability_window_days="Days 60 to 120 (Flowering & Pod Filling)",
+        critical_vulnerability_window_days=f"{pricing_config.vulnerability_window_days} (Flowering & Pod Filling)",
         agronomic_recommendations=[item["text"] for item in rec_items],
         recommendation_details=[
             {"text": item["text"], "source": item["source"]} for item in rec_items
@@ -486,8 +803,8 @@ def get_farmer_advisory(
             "Free public early-warning advisory. Risk estimates derived from regional models. "
             "PMFBY claim records are simulated/synthetic."
         ),
-        data_source="synthetic",
-        model_version="0.1.0",
+        data_source=pricing_config.data_source,
+        model_version=pricing_config.model_version,
     )
 
 
@@ -612,8 +929,8 @@ def post_chat_explanation(
             "AI explanation based strictly on model context. Never financial or legal advice. "
             "PMFBY records are simulated."
         ),
-        data_source="synthetic",
-        model_version="0.1.0",
+        data_source=pricing_config.data_source,
+        model_version=pricing_config.model_version,
     )
 
 
@@ -640,8 +957,8 @@ def get_model_card() -> ModelCardResponse:
     limitations = [
         "PMFBY records are simulated via Weibull DGP; no proprietary claim data is used.",
         "Antecedent rainfall departure serves as an inception proxy; in-season rainfall excluded.",
-        "Model covers 12 rain-fed Maharashtra districts; other regions require recalibration.",
-        "Reserves assume a 60% average loss severity relative to sum insured.",
+        f"Model covers {len(dgp_config.districts)} rain-fed {settings.PILOT_STATE} districts; other regions require recalibration.",
+        f"Reserves assume a {settings.LOSS_SEVERITY_PCT:.0f}% average loss severity relative to sum insured.",
     ]
 
     rating_assumptions = {
@@ -662,6 +979,7 @@ def get_model_card() -> ModelCardResponse:
         "farmer_premium_cap_lakh": settings.FARMER_PREMIUM_CAP_LAKH,
         "instalments": {
             "n": settings.INSTALMENT_N,
+            "rate_default_annual_pct": pricing_config.instalment_rate_default_pct,
             "rate_cap_annual_pct": settings.INSTALMENT_RATE_CAP_PCT,
             "disclaimer": (
                 "Instalment financing at capped annual rate, not insurance contract interest."
@@ -689,8 +1007,8 @@ def get_model_card() -> ModelCardResponse:
         calibration_metrics=metrics_dict["calibration_by_horizon"],
         known_limitations=limitations,
         rating_assumptions=rating_assumptions,
-        data_source="synthetic",
-        model_version="0.1.0",
+        data_source=pricing_config.data_source,
+        model_version=pricing_config.model_version,
     )
 
 
@@ -1217,8 +1535,8 @@ def post_quote(
         total_si_lakh = round(total_si_inr / 100000.0, 6)
 
     try:
-        from backend.pricing.config import PricingConfig
         from backend.config import settings
+        from backend.pricing.config import PricingConfig
 
         pricing_cfg = PricingConfig(
             backtest_mode=settings.BACKTEST_MODE,
@@ -1431,7 +1749,7 @@ def post_quote(
         enso_phase=quote.enso_phase,
         is_backtest=quote.is_backtest,
         backtest_label=quote.backtest_label,
-        quote_validity_days=14,
+        quote_validity_days=pricing_config.quote_validity_days,
         claim_prob_pct=round(quote.claim_prob * 100.0, 2),
         claim_prob_parameter_uncertainty_interval=[
             round(quote.claim_prob_band[0] * 100.0, 2),
@@ -1614,10 +1932,10 @@ def post_issue_policy(
     sow_dt = params.get("sowing_date") or (
         f"{year}-06-20" if season.lower() == "kharif" else f"{year}-10-15"
     )
-    area_acres = float(params.get("area_acres") or 5.0)
-    si_per_acre = float(params.get("sum_insured_per_acre_inr") or 30000.0)
+    area_acres = float(params.get("area_acres") or pricing_config.area_acres_default)
+    si_per_acre = float(params.get("sum_insured_per_acre_inr") or pricing_config.sum_insured_per_acre_default_inr)
     total_si_inr = round(area_acres * si_per_acre, 2)
-    n_inst = int(params.get("financing_term_instalments") or 3)
+    n_inst = int(params.get("financing_term_instalments") or settings.INSTALMENT_N)
     irr_frac = params.get("irrigated_fraction")
 
     # Check for duplicate policy issuance on identical notified unit holding (409 Conflict)
@@ -1644,7 +1962,6 @@ def post_issue_policy(
     # 2. STRICT SERVER-SIDE RECOMPUTATION (Never trust client numbers)
     try:
         from backend.pricing.config import PricingConfig
-        from backend.config import settings
 
         pricing_cfg = PricingConfig(
             backtest_mode=settings.BACKTEST_MODE,
@@ -2282,7 +2599,7 @@ def _simulate_single_policy(p: PolicyModel, db: Session) -> SimulatedOutcomeMode
         else:
             failure_stage = "Grain Filling & Maturity"
 
-        loss_pct = 60.0
+        loss_pct = settings.LOSS_SEVERITY_PCT
         claim_inr = round(p.total_sum_insured_inr * (loss_pct / 100.0), 2)
         p.status = "Claimed"
     else:
@@ -2486,9 +2803,9 @@ def get_portfolio_register_summary(
             govt_lakh=0.0,
             csr_lakh=0.0,
             farmer_lakh=0.0,
-            govt_pct=67.0,
-            csr_pct=30.0,
-            farmer_pct=3.0,
+            govt_pct=0.0,
+            csr_pct=0.0,
+            farmer_pct=0.0,
             farmer_capped=False,
             farmer_share_of_sum_insured_pct=0.0,
             csr_note="Hypothetical CSR sponsor contribution (modified proposed model)",
@@ -2515,15 +2832,15 @@ def get_portfolio_register_summary(
             overall_claim_surge_pct=0.0,
             reserve_requirement=empty_reserve,
             naive_baseline_comparison={
-                "naive_baseline_rate_pct": 7.5,
+                "naive_baseline_rate_pct": round(NAIVE_BASELINE_LOSS_RATIO * 100.0, 1),
                 "naive_baseline_reserve_crore": 0.0,
                 "reserve_gap_crore": 0.0,
                 "under_reserved_pct": 0.0,
             },
             temporal_windows=[],
             district_rankings=[],
-            data_source="synthetic",
-            model_version="0.2.0",
+            data_source=pricing_config.data_source,
+            model_version=pricing_config.model_version,
         )
 
     total_units = len(policies)
@@ -2535,7 +2852,7 @@ def get_portfolio_register_summary(
 
     cap_applied_any = any(
         (p.quote.farmer_cap_bound if p.quote else False)
-        or (p.farmer_premium_inr <= (p.area_acres * 200.0 + 0.05))
+        or (pricing_config.farmer_cap_enabled and (p.farmer_premium_inr <= (p.area_acres * pricing_config.farmer_cap_per_acre_inr + 0.05)))
         for p in policies
     )
 
@@ -2575,7 +2892,7 @@ def get_portfolio_register_summary(
         d_units = len(p_list)
         d_si_lakh = sum(p.total_sum_insured_inr for p in p_list) / 100000.0
         d_claims = sum((p.quote.claim_prob_point_pct / 100.0) if p.quote else 0.15 for p in p_list)
-        d_base = sum((NEUTRAL_CROP_BASELINES.get(p.crop, 10.0) / 100.0) for p in p_list)
+        d_base = sum(pricing_config.neutral_crop_baselines.get(p.crop, 0.10) for p in p_list)
         d_mult = round(d_claims / max(0.01, d_base), 3) if d_base > 0 else 1.0
         d_surge = round(((d_claims - d_base) / max(0.01, d_base)) * 100.0, 1) if d_base > 0 else 0.0
 
@@ -2606,14 +2923,14 @@ def get_portfolio_register_summary(
             p_prob = 0.15
             p_low = 0.12
             p_high = 0.18
-            el = p.total_sum_insured_inr * p_prob * 0.60
-        base_p = NEUTRAL_CROP_BASELINES.get(p.crop, 10.0) / 100.0
+            el = p.total_sum_insured_inr * p_prob * pricing_config.loss_severity
+        base_p = pricing_config.neutral_crop_baselines.get(p.crop, 0.10)
 
         tot_expected_claims += p_prob
         tot_baseline_claims += base_p
         tot_expected_loss += el
-        tot_ci_low_loss += p.total_sum_insured_inr * p_low * 0.60
-        tot_ci_high_loss += p.total_sum_insured_inr * p_high * 0.60
+        tot_ci_low_loss += p.total_sum_insured_inr * p_low * pricing_config.loss_severity
+        tot_ci_high_loss += p.total_sum_insured_inr * p_high * pricing_config.loss_severity
 
     overall_surge = (
         round(
@@ -2644,7 +2961,7 @@ def get_portfolio_register_summary(
     )
 
     naive_comp = {
-        "naive_baseline_rate_pct": 7.5,
+        "naive_baseline_rate_pct": round(NAIVE_BASELINE_LOSS_RATIO * 100.0, 1),
         "naive_baseline_reserve_crore": naive_crore,
         "reserve_gap_crore": reserve_gap,
         "under_reserved_pct": under_res_pct,

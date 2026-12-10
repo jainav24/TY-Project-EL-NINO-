@@ -38,18 +38,36 @@ class DistrictHazardRank(BaseModel):
     total_sum_insured_lakh: float
 
 
+class PortfolioSurvivalPoint(BaseModel):
+    day: int
+    neutral: float
+    moderate: float
+    strong: float
+
+
+class CropBenchmarkItem(BaseModel):
+    name: str
+    season_days: int
+    neutral_risk_pct: float
+    moderate_risk_pct: float
+    strong_risk_pct: float
+    surge_pct: float
+
+
 class PortfolioRiskResponse(BaseResponseModel):
     state: str
     season: str
     current_enso_phase: str
     current_oni_anomaly: float
-    oni_period: Optional[str] = "ASO 2026"
+    oni_period: Optional[str] = None
     total_portfolio_units: int
     total_sum_insured_crore: float
     total_baseline_claims: float
     total_current_claims: float
     overall_claim_surge_pct: float
     district_rankings: List[DistrictHazardRank]
+    survival_curves: List[PortfolioSurvivalPoint] = []
+    crop_benchmarks: List[CropBenchmarkItem] = []
 
 
 # 2. /what-if
@@ -676,3 +694,129 @@ class PolicyDetailResponse(PolicyRecord):
     instalment_schedule: List[InstalmentItem] = []
     quote_details: Optional[Dict[str, Any]] = None
     simulated_outcomes: List[SimulatedOutcomeResponse] = []
+
+
+# 10. /meta (Single Source of Truth metadata contract)
+class SeasonWindowMeta(BaseModel):
+    start_month: int
+    start_day: int
+    end_month: int
+    end_day: int
+    label: str
+
+
+class SowingWindowLimitsMeta(BaseModel):
+    max_days_ahead: int
+    backtest_mode: bool
+    max_oni_staleness_months: int
+    max_oni_cache_staleness_months: int
+
+
+class MinMaxRangeMeta(BaseModel):
+    min: float
+    max: float
+    default: Optional[float] = None
+
+
+class AssumptionsMeta(BaseModel):
+    loss_severity_pct: float
+    loading_pct: float
+    parameter_uncertainty_band_pct: int
+    farmer_cap_enabled: bool
+    farmer_cap_per_acre_inr: float
+    farmer_min_share_percent: float
+    funding_gov_default_pct: float
+    funding_private_default_pct: float
+    instalment_rate_default_pct: float
+    instalment_rate_cap_pct: float
+    instalment_n_default: int
+    naive_baseline_loss_ratio_pct: float
+    vulnerability_window_days: str
+    dgp_version: str
+    dgp_shape_rho: float
+    dgp_scale_lambda: float
+
+
+class RiskTierMeta(BaseModel):
+    tier: int
+    code: str
+    label: str
+    short_label: str
+    min_multiplier: Optional[float] = None
+    max_multiplier: Optional[float] = None
+    legacy_prob_cutoff_pct: Optional[float] = None
+    description: str
+
+
+class FinancingRateOptionMeta(BaseModel):
+    rate_pct: float
+    label: str
+
+
+class ValidationLimitsMeta(BaseModel):
+    area_acres: MinMaxRangeMeta
+    sum_insured_per_acre_inr: MinMaxRangeMeta
+    instalments: MinMaxRangeMeta
+    interest_rate_pct: MinMaxRangeMeta
+    custom_scheme_share_pct: MinMaxRangeMeta
+    custom_scheme_name_len: MinMaxRangeMeta
+    age: MinMaxRangeMeta
+    password_len: MinMaxRangeMeta
+    full_name_len: MinMaxRangeMeta
+    land_ref_max_len: int
+    no_land_record_value: str
+    consent_version: str
+    languages: List[str]
+    genders: List[str]
+    what_if_portfolio_size: MinMaxRangeMeta
+    what_if_sum_insured_inr: MinMaxRangeMeta
+    assistant_max_chars: int
+
+
+class ClimateBannerMeta(BaseModel):
+    latest_observed_oni: float
+    latest_observed_oni_period: str
+    latest_observed_oni_status: str
+    current_enso_phase: str
+    default_season_label: str
+    enso_el_nino_threshold: float
+    enso_la_nina_threshold: float
+    oni_source_label: str
+
+
+class ScenarioOptionMeta(BaseModel):
+    key: str
+    name: str
+    label: str
+    lagged_oni: float
+    antecedent_rf_dev_pct: float
+    description: str
+
+
+class MetaResponse(BaseResponseModel):
+    pilot_state: str
+    districts: List[str]
+    seasons: List[str]
+    crops: List[str]
+    crops_by_season: Dict[str, List[str]]
+    crop_maturity_days: Dict[str, int]
+    season_windows: Dict[str, SeasonWindowMeta]
+    off_season_window_label: str
+    sowing_window_limits: SowingWindowLimitsMeta
+    quote_validity_days: int
+    model_family: str
+    training_period_label: str
+    temporal_holdout_train_label: str
+    temporal_holdout_test_label: str
+    spatial_holdout_train_districts: int
+    spatial_holdout_test_districts: int
+    assumptions: AssumptionsMeta
+    risk_tiers: List[RiskTierMeta]
+    validation: ValidationLimitsMeta
+    climate_banner: ClimateBannerMeta
+    scenarios: List[ScenarioOptionMeta]
+    financing_term_options: List[int]
+    financing_rate_options: List[FinancingRateOptionMeta]
+    statuses: List[str]
+    helplines: Dict[str, str]
+    demo_account_label: str

@@ -10,22 +10,9 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
-from typing import Dict, List, Optional
+from typing import List, Optional
 
 from backend.config import settings
-
-# ── Baseline Crop Probabilities under Neutral Climate ─────────────────────────
-# Model-calibrated reference probabilities under Neutral ENSO (ONI = 0.0, ΔRain = 0.0)
-NEUTRAL_CROP_BASELINES: Dict[str, float] = {
-    "Soybean": 9.60,
-    "Cotton": 17.40,
-    "Pigeon Pea": 16.80,
-    "Jowar": 10.90,
-    "Rice": 13.40,
-    "Gram": 8.40,
-    "Wheat": 7.50,
-}
-
 
 # ── Risk Tier ─────────────────────────────────────────────────────────────────
 

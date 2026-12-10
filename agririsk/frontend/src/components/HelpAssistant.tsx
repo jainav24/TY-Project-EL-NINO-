@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
+import { useMeta } from '../context/MetaContext';
 import { postAssistant, type AssistantResponse } from '../lib/api';
 
 interface Message {
@@ -11,28 +12,28 @@ interface Message {
   disclaimer?: string;
 }
 
-const STARTER_PROMPTS: Record<string, { en: string[]; hi: string[]; mr: string[] }> = {
+const buildStarterPrompts = (bandPct: number): Record<string, { en: string[]; hi: string[]; mr: string[] }> => ({
   apply: {
     en: [
-      'What personal details and consent are required on Step 1?',
-      'How is the gross premium calculated on Step 3?',
-      'What does the 80% parameter band mean?',
+      'What personal details and consent are required on the first step?',
+      'How is the gross premium calculated?',
+      `What does the ${bandPct}% parameter band mean?`,
       'Why is coverage guaranteed even in high risk?',
       'How does the farmer premium cap work?',
       'How are scheme contributions split and adjusted?',
     ],
     hi: [
-      'चरण 1 पर कौन से व्यक्तिगत विवरण और सहमति आवश्यक हैं?',
-      'चरण 3 पर बीमा प्रीमियम की गणना कैसे की जाती है?',
-      '80% पैरामीटर अनिश्चितता बैंड का क्या अर्थ है?',
+      'पहले चरण पर कौन से व्यक्तिगत विवरण और सहमति आवश्यक हैं?',
+      'बीमा प्रीमियम की गणना कैसे की जाती है?',
+      `${bandPct}% पैरामीटर अनिश्चितता बैंड का क्या अर्थ है?`,
       'उच्च जोखिम में भी बीमा क्यों मिलता है?',
       'किसान प्रीमियम कैप कैसे काम करता है?',
       'योजनाओं का योगदान कैसे विभाजित और समायोजित होता है?',
     ],
     mr: [
-      'पायरी 1 वर कोणते वैयक्तिक तपशील आणि संमती आवश्यक आहे?',
-      'पायरी 3 वर विमा हप्त्याची (प्रीमियम) गणना कशी केली जाते?',
-      '80% पॅरामीटर अनिश्चितता बँडचा अर्थ काय आहे?',
+      'पहिल्या पायरीवर कोणते वैयक्तिक तपशील आणि संमती आवश्यक आहे?',
+      'विमा हप्त्याची (प्रीमियम) गणना कशी केली जाते?',
+      `${bandPct}% पॅरामीटर अनिश्चितता बँडचा अर्थ काय आहे?`,
       'जास्त धोक्यातही विमा संरक्षण का दिले जाते?',
       'शेतकरी प्रीमियम मर्यादा (कॅप) कशी कार्य करते?',
       'योजनांचे योगदान कसे विभागले आणि समायोजित केले जाते?',
@@ -86,9 +87,10 @@ const STARTER_PROMPTS: Record<string, { en: string[]; hi: string[]; mr: string[]
       'जास्त जोखमीच्या टियरसोबत कृषी सल्ला का जोडला आहे?',
     ],
   },
-};
+});
 
 export const HelpAssistant: React.FC = () => {
+  const meta = useMeta();
   const [isOpen, setIsOpen] = useState(false);
   const [language, setLanguage] = useState<'en' | 'hi' | 'mr'>('en');
   const [messages, setMessages] = useState<Message[]>([]);
@@ -133,49 +135,6 @@ export const HelpAssistant: React.FC = () => {
     const helpParam = params.get('help');
     if (helpParam === 'open') {
       setIsOpen(true);
-    } else if (helpParam === 'ai') {
-      setIsOpen(true);
-      setMessages([
-        {
-          id: 'u-init',
-          sender: 'user',
-          text: 'How is the gross premium calculated?',
-        },
-        {
-          id: 'a-init',
-          sender: 'assistant',
-          text:
-            'Gross Premium is calculated in two actuarial steps:\n' +
-            '- **Expected Loss (Pure Premium)**: Claim Probability × Total Sum Insured × 60% Loss Severity.\n' +
-            '- **Gross Premium**: Expected Loss × 1.25 (Commercial Loading of 25.0%).\n\n' +
-            'Under the co-financing catalog, funding combines official scheme guidelines (e.g. PMFBY) with proposed sponsor schemes; the farmer share is computed per selected schemes and guideline rules.',
-          mode: 'ai',
-          sourceEntries: ['premium_formula', 'loading', 'farmer_cap'],
-          disclaimer:
-            'Explains the app. Does not give financial, legal, or agronomic advice. Area-level index only.',
-        },
-      ]);
-    } else if (helpParam === 'fallback') {
-      setIsOpen(true);
-      setMessages([
-        {
-          id: 'u-init-fb',
-          sender: 'user',
-          text: 'What does the 80% parameter band mean?',
-        },
-        {
-          id: 'a-init-fb',
-          sender: 'assistant',
-          text:
-            '[Help Article (AI unavailable)]:\n' +
-            '**80% parameter-uncertainty band**: The 80% parameter-uncertainty band reflects statistical estimation uncertainty in the fitted Cox coefficients across historical data.\n\n' +
-            '*Area-level risk only (district x crop).*',
-          mode: 'fallback',
-          sourceEntries: ['parameter_uncertainty_band'],
-          disclaimer:
-            'Explains the app. Does not give financial, legal, or agronomic advice. Area-level index only.',
-        },
-      ]);
     }
   }, []);
 
@@ -237,7 +196,8 @@ export const HelpAssistant: React.FC = () => {
     return 'apply';
   };
 
-  const starterQuestions = STARTER_PROMPTS[getRouteKey()]?.[language] || STARTER_PROMPTS.apply[language];
+  const starterPromptsMap = buildStarterPrompts(meta.assumptions.parameter_uncertainty_band_pct);
+  const starterQuestions = starterPromptsMap[getRouteKey()]?.[language] || starterPromptsMap.apply[language];
 
   const handleSendMessage = async (
     textToSend?: string,
@@ -588,7 +548,7 @@ export const HelpAssistant: React.FC = () => {
                 type="text"
                 value={inputMessage}
                 onChange={(e) => setInputMessage(e.target.value)}
-                maxLength={500}
+                maxLength={meta.validation.assistant_max_chars}
                 placeholder={
                   language === 'hi'
                     ? 'पूछें कि किसी फ़ील्ड या सूत्र का क्या अर्थ है...'

@@ -42,7 +42,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="AgriRisk AI API",
     description="Actuarial & Climate Risk Survival Analysis API under El Niño Weather Anomalies",
-    version="0.1.0",
+    version=settings.APP_VERSION,
     lifespan=lifespan,
 )
 
@@ -95,7 +95,7 @@ class HealthResponse(BaseModel):
 def health_check() -> HealthResponse:
     return HealthResponse(
         status="ok",
-        version="0.1.0",
+        version=settings.APP_VERSION,
         data_source_note=(
             "Simulated data: PMFBY claim-level data is synthetic/simulated from documented "
             "data-generating processes. Climate indices (ONI, rainfall) are real/external."

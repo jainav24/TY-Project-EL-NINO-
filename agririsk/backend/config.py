@@ -48,6 +48,12 @@ class Settings(BaseSettings):
     TIER2_THRESHOLD_PCT: float = 10.0
     TIER3_THRESHOLD_PCT: float = 18.0
 
+    # ── App & Underwriting Metadata / Validation Limits ─────────────────────
+    APP_VERSION: str = "0.1.0"
+    PILOT_STATE: str = "Maharashtra"
+    QUOTE_VALIDITY_DAYS: int = 14
+    SESSION_LIFETIME_DAYS: int = 7
+
     # ── Help Assistant & Emergency Helplines (Verify before production release) ─
     # Official PMFBY Krishi Rakshak Portal & Helpline (KRPH) toll-free: 14447 (PIB confirmed)
     PMFBY_HELPLINE: str = "14447"
